@@ -1,0 +1,31 @@
+{
+  "name": "@pedrito/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The page and its room server: one Cloudflare Worker.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "server": "wrangler dev --ip 0.0.0.0 --port 8787",
+    "build": "vite build",
+    "typecheck": "tsc && tsc -p server && tsc -p e2e",
+    "test": "vitest run src",
+    "e2e": "vite build && playwright test -c e2e",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "dependencies": {
+    "@pedrito/rules": "workspace:*",
+    "@ribeirolabs/multiplayer": "https://github.com/ribeirolabs/multiplayer/releases/download/v0.1.1/ribeirolabs-multiplayer-0.1.1.tgz",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

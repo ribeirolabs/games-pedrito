@@ -267,7 +267,7 @@ describe('Pedrito', () => {
     expect(h.game.phase).toBe('lastSnap');
     expect(h.say(1, { type: 'snap', slot: 1 })).toBe('done');
     expect(h.game.phase).toBe('reveal');
-    expect(h.game.result!.players[1]!.sum).toBe(8 + 5);
+    expect(h.game.result!.players[1]?.sum).toBe(8 + 5);
   });
 
   test('the penalty is a setting', () => {
@@ -358,6 +358,40 @@ describe('time and people', () => {
     while (h.game.phase !== 'reveal') h.pass(1);
     h.pass(60);
     expect(h.game.round).toBe(2);
+  });
+});
+
+describe('someone leaves for good', () => {
+  test('their turn passes on, their cards go under the pile, and they get no more', () => {
+    const h = table(three).pass(3);
+    h.say(0, { type: 'draw' });
+    expect(h.run({ type: 'leave', player: 0 })).toBe('done');
+    expect(h.game).toMatchObject({ phase: 'turn', current: 1, drawn: null });
+    expect(h.game.pile.slice(0, 5).sort()).toEqual(['2s', '3s', '4s', '5s', '7s']);
+    expect(h.say(0, { type: 'snap', slot: 0 })).toBe('bad-move');
+    expect(h.run({ type: 'presence', player: 0, present: true })).toBe('late');
+    h.say(1, { type: 'pedrito' });
+    while (h.game.phase !== 'reveal') h.pass(1);
+    expect(h.game.result).toMatchObject({ caller: 1, players: [null, { sum: 34 }, { sum: 16 }] });
+    h.say(1, { type: 'next' });
+    h.say(2, { type: 'next' });
+    expect(h.game.players.map((p) => p.slots.length)).toEqual([0, 4, 4]);
+  });
+
+  test('after calling, everyone else still gets just one more turn', () => {
+    const h = table(three).pass(3);
+    h.say(0, { type: 'pedrito' });
+    h.run({ type: 'leave', player: 0 });
+    h.pass(31 * 2 + 10);
+    expect(h.game).toMatchObject({ phase: 'reveal', result: { caller: null, callerRight: null } });
+  });
+
+  test('with one left the match is over', () => {
+    const h = table(two);
+    h.run({ type: 'leave', player: 0 });
+    expect(h.game.phase).toBe('finished');
+    expect(h.view(1).winners).toEqual([1]);
+    expect(wakeAt(h.game)).toBeNull();
   });
 });
 

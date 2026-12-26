@@ -1,0 +1,52 @@
+import type { Move } from '@pedrito/rules';
+
+/** Why something didn't work, from the room or from the rules. */
+const PROBLEMS: Record<string, string> = {
+  'no-room': 'Essa sala não existe ou já acabou.',
+  full: 'A sala está cheia.',
+  removed: 'O anfitrião tirou você da sala.',
+  elsewhere: 'Você abriu esta sala em outra aba.',
+  'old-version': 'O jogo foi atualizado. Recarregue a página.',
+  'too-many-tries': 'Muitas tentativas. Espere um minuto.',
+  'not-allowed': 'Só o anfitrião pode fazer isso.',
+  'bad-message': 'Isso não funcionou.',
+  'no-signal': 'Sem conexão. Tente de novo.',
+  started: 'A partida já começou. Espere a próxima.',
+  'name-taken': 'Já tem alguém com esse apelido na sala.',
+  'too-few-players': 'Precisa de pelo menos 2 jogadores.',
+  'not-your-turn': 'Não é a sua vez.',
+  wait: 'Espere: o descarte rápido está aberto.',
+  locked: 'Você chamou Pedrito: suas cartas estão travadas.',
+  'bad-move': 'Essa jogada não vale agora.',
+};
+export const problemText = (code: string): string => PROBLEMS[code] ?? 'Algo deu errado.';
+
+/** What the last step was. Never names a card: the cards show themselves, for as long as they may be seen. */
+export function movesText(moves: readonly Move[], nameOf: (player: number) => string): string {
+  return moves.flatMap((m) => {
+    switch (m.type) {
+      case 'drew': return moves.length === 1 ? `${nameOf(m.player)} comprou do monte` : [];
+      case 'swapped': return m.from === 'pile' ? `${nameOf(m.player)} trocou uma carta` : `${nameOf(m.player)} pegou o descarte`;
+      case 'discarded': return moves.some((x) => x.type === 'drew') ? `O tempo de ${nameOf(m.player)} acabou` : `${nameOf(m.player)} descartou`;
+      case 'snapped': return `${nameOf(m.player)} acertou o descarte rápido`;
+      case 'missed': return `${nameOf(m.player)} errou${m.extra.length ? ` e comprou ${m.extra.length === 1 ? 'uma carta' : `${m.extra.length} cartas`}` : ''}`;
+      case 'called': return `${nameOf(m.player)} chamou Pedrito!`;
+      case 'passed': return `${nameOf(m.player)} passou a vez`;
+      case 'left': return `${nameOf(m.player)} saiu da partida`;
+      case 'reshuffled': return 'O descarte foi reembaralhado';
+      case 'opened': return 'Começou!';
+      default: return [];
+    }
+  }).join(' · ');
+}
+
+export const SETTING_LABELS = {
+  memorize: ['Tempo para decorar', 's'],
+  turn: ['Tempo por jogada', 's'],
+  snap: ['Espera do descarte rápido', 's'],
+  lastSnap: ['Último descarte rápido', 's'],
+  expose: ['Carta errada à mostra', 's'],
+  snapPenalty: ['Cartas extras por erro', ''],
+  callPenalty: ['Penalidade do Pedrito errado', ' pts'],
+  pointLimit: ['Limite de pontos', ' pts'],
+} as const;

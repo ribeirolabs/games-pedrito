@@ -10,6 +10,7 @@ export interface PlayerView {
   slots: SlotView[];
   total: number;
   present: boolean;
+  out: boolean;
   ready: boolean;
 }
 
@@ -54,6 +55,7 @@ export function viewFor(g: Game, you: number): GameView {
       slots: p.slots.map((card, slot) => (card === null ? null : maySee(g, you, player, slot) ? card : 'down')),
       total: p.total,
       present: p.present,
+      out: p.out,
       ready: p.ready,
     })),
     pile: g.pile.length,
@@ -65,7 +67,7 @@ export function viewFor(g: Game, you: number): GameView {
     caller: g.caller,
     deadline: g.deadline,
     result: g.result,
-    winners: g.phase === 'finished' ? winnersOf(g.players.map((p) => p.total)) : null,
+    winners: g.phase === 'finished' ? winnersOf(g.players.map((p) => (p.out ? null : p.total))) : null,
     moves: g.moves,
   };
 }

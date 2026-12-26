@@ -7,12 +7,13 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
   const players = 2 + (seed % 5);
   const h = new Host(players, { snapPenalty: seed % 4, snap: seed % 3, pointLimit: 60 }, seed);
   const chance = (percent: number) => h.random(100) < percent;
-  let rounds = 0;
 
   for (let i = 0; h.game.phase !== 'finished'; i++) {
     expect(i).toBeLessThan(6000);
     const g = h.game, player = h.random(players), me = g.players[player]!, slot = h.random(me.slots.length + 1);
-    if (chance(2)) h.run({ type: 'presence', player, present: !me.present });
+    if (seed % 3 === 0 && i > 20 && h.random(400) === 0) h.run({ type: 'leave', player });
+    else if (me.out) continue;
+    else if (chance(2)) h.run({ type: 'presence', player, present: !me.present });
     else if (!me.present) { if (chance(20)) h.run({ type: 'presence', player, present: true }); }
     else if (g.phase === 'reveal') h.say(player, { type: 'next' });
     else if (g.window && chance(50)) {
@@ -29,20 +30,18 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
     if (now.phase !== 'turn') expect(now.drawn).toBeNull();
     now.players.forEach((p, k) => {
       // Places never move and never go away within a round.
-      if (now.round === g.round && g.phase !== 'finished') expect(p.slots.length).toBeGreaterThanOrEqual(g.players[k]!.slots.length);
-      if (now.round === g.round && k === g.caller) expect(p.slots).toEqual(g.players[k]!.slots);
+      if (now.round === g.round && !p.out) expect(p.slots.length).toBeGreaterThanOrEqual(g.players[k]!.slots.length);
+      if (now.round === g.round && k === g.caller && !p.out) expect(p.slots).toEqual(g.players[k]!.slots);
     });
     if (now.phase === 'reveal' && g.phase !== 'reveal') {
-      rounds++;
       const { callPenalty } = now.settings, { caller, emptied } = now.result!;
-      expect(now.result).toEqual(scoreRound({ hands: now.players.map((p) => p.slots.filter((c): c is Card => c !== null)), caller, emptied, callPenalty }));
-      now.players.forEach((p, k) => expect(p.total).toBe((now.round === g.round ? g.players[k]!.total : NaN) + now.result!.players[k]!.points));
-      expect(caller !== null || emptied !== null).toBe(true);
+      expect(now.result).toEqual(scoreRound({ hands: now.players.map((p) => (p.out ? null : p.slots.filter((c): c is Card => c !== null))), caller, emptied, callPenalty }));
+      now.players.forEach((p, k) => expect(p.total).toBe((now.round === g.round ? g.players[k]!.total : NaN) + (now.result!.players[k]?.points ?? 0)));
+      expect(caller !== null || emptied !== null || now.players[g.caller ?? now.caller!]!.out).toBe(true);
     }
   }
-  const g = h.game, totals = g.players.map((p) => p.total);
-  expect(Math.max(...totals)).toBeGreaterThan(60);
+  const g = h.game, left = g.players.filter((p) => !p.out), totals = g.players.map((p) => (p.out ? Infinity : p.total));
+  expect(left.length === 1 || left.some((p) => p.total > 60)).toBe(true);
   expect(h.view(0).winners!.every((w) => totals[w] === Math.min(...totals))).toBe(true);
-  expect(rounds).toBeGreaterThan(0);
   expect(h.views).toBeGreaterThan(20);
 });

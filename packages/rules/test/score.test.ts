@@ -3,7 +3,7 @@ import { DECK, DEFAULT_SETTINGS, matches, pointsOf, readAction, readSettings, sc
 
 const round = (hands: string[], caller: number | null, emptied: number | null = null) =>
   scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, emptied, callPenalty: 10 });
-const points = (...args: Parameters<typeof round>) => round(...args).players.map((p) => p.points);
+const points = (...args: Parameters<typeof round>) => round(...args).players.map((p) => p?.points);
 
 test('the deck has 54 different cards', () => {
   expect(new Set(DECK).size).toBe(54);

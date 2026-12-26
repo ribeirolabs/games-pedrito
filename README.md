@@ -2,12 +2,42 @@
 
 Jogo de cartas de memória, da família do Cabo/Cambio, para 2 a 6 pessoas pelo navegador. Para celular e tablet; no computador, a versão de tablet em landscape.
 
-Pronto até aqui: as regras, em [`packages/rules`](packages/rules). Ainda não há rede nem telas.
+Pronto até aqui: as regras e uma versão jogável com salas e visual provisório. O visual de verdade e as animações vêm depois.
+
+| Onde | O quê |
+|---|---|
+| [`packages/rules`](packages/rules) | As regras, sem rede nem tela |
+| [`apps/web/src/room.ts`](apps/web/src/room.ts) | Liga as regras à lib [`@ribeirolabs/multiplayer`](https://github.com/ribeirolabs/multiplayer), que cuida de salas, códigos, reconexão e relógio |
+| [`apps/web/src`](apps/web/src) | As telas. `main.tsx` é o jogo online; `teste.tsx` é a tela em que uma pessoa joga por todos, sem servidor |
+| [`apps/web/server`](apps/web/server) | O Worker da Cloudflare |
+| [`apps/web/e2e`](apps/web/e2e) | Testes com vários navegadores ao mesmo tempo |
+
+## Rodar
 
 ```
-npm install
-npm run check   # tipos e testes
+pnpm install
+pnpm check                          # tipos, testes e build
+pnpm e2e                            # navegadores de verdade no Worker local
+pnpm build && pnpm --filter @pedrito/web run server   # o jogo em http://localhost:8787
+pnpm dev                            # em outro terminal: a página, com recarga
 ```
+
+A tela de teste fica em `/teste.html`. Para celulares no mesmo wifi, use o endereço do computador no lugar de `localhost`.
+
+Se o estado, as ações ou a visão mudarem, aqui ou nas regras, aumente `version` em `room.ts`. As salas abertas nesse momento acabam.
+
+## Publicar
+
+Como no Scoop, a Cloudflare se conecta a este repositório (Workers & Pages > Create > Import a repository):
+
+| Campo | Valor |
+|---|---|
+| Project name | `pedrito` |
+| Root directory | `apps/web` |
+| Build command | `pnpm build` |
+| Deploy command | `pnpm exec wrangler deploy` |
+
+De um computador: `pnpm --filter @pedrito/web exec wrangler login` e `pnpm run deploy`.
 
 ## Como o módulo de regras funciona
 
@@ -21,7 +51,7 @@ Uma partida é um JSON puro (`Game`), sem rede, relógio ou sorteio próprios: o
 | `viewFor(game, jogador)` | O que aquele jogador pode ver. **É a única coisa que pode ir ao navegador** |
 | `readAction`, `readSettings` | Validam o que chega de fora |
 
-Salas, apelidos, códigos e reconexão ficam fora daqui: um jogador é só um número, e quem cuida da sala avisa quando ele sai ou volta.
+Aqui um jogador é só um número. A sala avisa quando ele fica ausente, volta ou é tirado da partida.
 
 ## Configurações do lobby
 
@@ -40,4 +70,5 @@ Podem mudar conforme os testes.
 - Sem carta para comprar, o erro não custa nada.
 - Quem começa é sorteado e depois roda. Exatamente o limite de pontos não encerra. Empate no menor total é vitória dividida.
 - Acabou o tempo: a carta comprada é descartada, ou uma é comprada e descartada.
-- Um ausente joga sozinho, assim, após 10 s. Ele continua recebendo cartas, porque ficar de fora valeria 0 ponto. Com menos de dois presentes, a próxima rodada espera.
+- Quem é tirado pelo anfitrião sai da partida de vez, e as cartas dele vão para o fundo do monte. Ninguém entra com a partida em andamento.
+- Um ausente joga sozinho, assim, após 10 s (a sala espera 60 s sem sinal antes de contar alguém como ausente). Ele continua recebendo cartas, porque ficar de fora valeria 0 ponto. Com menos de dois presentes, a próxima rodada espera.

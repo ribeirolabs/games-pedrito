@@ -22,6 +22,8 @@ export interface Player {
   total: number;
   /** false: their turns play themselves, and nobody waits for them. They keep being dealt in, because sitting out would score 0. */
   present: boolean;
+  /** Gone for good: no cards, no turns, no points. The number stays, so that the others keep theirs. */
+  out: boolean;
   /** Ready for the next round. */
   ready: boolean;
 }
@@ -45,6 +47,7 @@ export type Move =
   | { type: 'called'; player: number }
   /** Out of time with nothing to draw. */
   | { type: 'passed'; player: number }
+  | { type: 'left'; player: number }
   | { type: 'reshuffled' }
   | { type: 'revealed' };
 
@@ -101,6 +104,8 @@ export type GameEvent =
   | { type: 'action'; player: number; action: Action }
   /** Someone went away or came back. How long to wait before calling a lost connection "away" is up to the host. */
   | { type: 'presence'; player: number; present: boolean }
+  /** Out of the match for good, such as someone the host removed. */
+  | { type: 'leave'; player: number }
   /** The time `wakeAt` asked for has come. Too early or too often does no harm. */
   | { type: 'wake' };
 
@@ -122,7 +127,7 @@ export function createGame(players: number, settings: Settings, env: Env): Game 
   if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) throw new RangeError(`Bad number of players: ${players}`);
   const game: Game = {
     v: GAME_VERSION, phase: 'memorize', settings: { ...settings }, round: 0, first: env.randomInt(players),
-    players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, ready: false })),
+    players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, out: false, ready: false })),
     pile: [], discard: [], discardId: 0, window: null, turn: 0, current: 0, drawn: null, caller: null, deadline: null, exposed: [], result: null, moves: [],
   };
   deal(game, env);
@@ -151,6 +156,7 @@ export function step(before: Game, event: GameEvent, env: Env): Step {
   g.exposed = g.exposed.filter((e) => env.now < e.until);
   const did = event.type === 'action' ? act(g, event.player, event.action, env)
     : event.type === 'presence' ? presence(g, event.player, event.present, env)
+    : event.type === 'leave' ? leave(g, event.player, env)
     : wake(g, env);
   if (did !== 'done' && did !== 'ignored') return { game: before, tell: false, error: did };
   const tell = did === 'done' || g.exposed.length !== shown;
@@ -163,7 +169,7 @@ type Outcome = 'done' | 'ignored' | Refusal;
 
 function act(g: Game, player: number, a: Action, env: Env): Outcome {
   const me = g.players[player];
-  if (!me) return 'bad-move';
+  if (!me || me.out) return 'bad-move';
   if (a.type === 'snap') return snap(g, player, a, env);
   if (a.type === 'next') {
     if (g.phase !== 'reveal' || a.round !== g.round || me.ready) return 'ignored';
@@ -305,7 +311,7 @@ function draw(g: Game, env: Env): void {
 
 function deal(g: Game, env: Env): void {
   g.pile = shuffle(DECK, env.randomInt);
-  for (const p of g.players) Object.assign(p, { slots: g.pile.splice(-CARDS_EACH), ready: false });
+  for (const p of g.players) Object.assign(p, { slots: p.out ? [] : g.pile.splice(-CARDS_EACH), ready: false });
   Object.assign(g, { phase: 'memorize', round: g.round + 1, discard: [], window: null, drawn: null, caller: null, exposed: [], result: null });
   g.deadline = env.now + g.settings.memorize * SECOND;
   g.moves.push({ type: 'dealt' });
@@ -315,7 +321,9 @@ function open(g: Game, env: Env): void {
   const card = g.pile.pop()!;
   land(g, card, env);
   g.moves.push({ type: 'opened', card });
-  startTurn(g, (g.first + g.round - 1) % g.players.length, env);
+  let starter = (g.first + g.round - 1) % g.players.length;
+  while (g.players[starter]!.out) starter = (starter + 1) % g.players.length;
+  startTurn(g, starter, env);
 }
 
 function startTurn(g: Game, player: number, { now }: Env): void {
@@ -326,7 +334,8 @@ function startTurn(g: Game, player: number, { now }: Env): void {
 }
 
 function nextTurn(g: Game, env: Env): void {
-  const next = (g.current + 1) % g.players.length;
+  let next = g.current;
+  do next = (next + 1) % g.players.length; while (next !== g.caller && g.players[next]!.out);
   if (next !== g.caller) return startTurn(g, next, env);
   // Everyone had their last turn.
   if (!g.window) return endRound(g, env);
@@ -335,9 +344,9 @@ function nextTurn(g: Game, env: Env): void {
 }
 
 function endRound(g: Game, env: Env, emptied: number | null = null): void {
-  const hands = g.players.map((p) => p.slots.filter((c) => c !== null));
+  const hands = g.players.map((p) => (p.out ? null : p.slots.filter((c) => c !== null)));
   g.result = scoreRound({ hands, caller: g.caller, emptied, callPenalty: g.settings.callPenalty });
-  g.players.forEach((p, i) => { p.total += g.result!.players[i]!.points; });
+  g.players.forEach((p, i) => { p.total += g.result!.players[i]?.points ?? 0; });
   Object.assign(g, { phase: 'reveal', window: null, drawn: null, exposed: [], deadline: env.now + REVEAL_SECONDS * SECOND });
   g.moves.push({ type: 'revealed' });
 }
@@ -360,7 +369,7 @@ function goOn(g: Game, env: Env): void {
 
 function presence(g: Game, player: number, present: boolean, env: Env): Outcome {
   const them = g.players[player];
-  if (!them || them.present === present) return 'ignored';
+  if (!them || them.out || them.present === present) return 'ignored';
   const wasEmpty = presentCount(g) === 0;
   them.present = present;
 
@@ -374,6 +383,26 @@ function presence(g: Game, player: number, present: boolean, env: Env): Outcome 
     if (g.deadline !== null) goOnIfReady(g, env);
     else if (presentCount(g) >= MIN_PLAYERS) deal(g, env);
   }
+  return 'done';
+}
+
+function leave(g: Game, player: number, env: Env): Outcome {
+  const them = g.players[player];
+  if (!them || them.out || g.phase === 'finished') return 'ignored';
+  const theirTurn = g.phase === 'turn' && g.current === player;
+  // Under the pile, where nobody sees them.
+  g.pile.unshift(...them.slots.filter((c) => c !== null));
+  if (theirTurn && g.drawn) g.pile.unshift(g.drawn);
+  if (theirTurn) g.drawn = null;
+  Object.assign(them, { slots: [], present: false, out: true, ready: false });
+  g.exposed = g.exposed.filter((e) => e.player !== player);
+  g.moves.push({ type: 'left', player });
+
+  if (g.players.filter((p) => !p.out).length < MIN_PLAYERS) {
+    if (g.drawn) g.pile.unshift(g.drawn);
+    Object.assign(g, { phase: 'finished', deadline: null, window: null, drawn: null, exposed: [] });
+  } else if (theirTurn) nextTurn(g, env);
+  else if (g.phase === 'reveal' && g.deadline !== null) goOnIfReady(g, env);
   return 'done';
 }
 
