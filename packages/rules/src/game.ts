@@ -1,0 +1,402 @@
+import { DECK, matches, shuffle, type Card, type RandomInt } from './cards.ts';
+import { scoreRound, type RoundResult } from './score.ts';
+import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_PLAYERS, REVEAL_SECONDS, type Settings } from './settings.ts';
+
+const SECOND = 1000;
+/** Something sent just before the clock ends still counts when it lands this much later. */
+export const GRACE_MS = SECOND;
+const GAME_VERSION = 1;
+
+/**
+ * memorize: everyone sees their own cards.
+ * turn: `current` plays.
+ * lastSnap: after the last turn, one last chance at a quick discard.
+ * reveal: all cards up, the round is scored.
+ * finished: the match is over.
+ */
+export type Phase = 'memorize' | 'turn' | 'lastSnap' | 'reveal' | 'finished';
+
+export interface Player {
+  /** Places never move. null is a place whose card is gone. */
+  slots: (Card | null)[];
+  total: number;
+  /** false: their turns play themselves, and nobody waits for them. They keep being dealt in, because sitting out would score 0. */
+  present: boolean;
+  /** Ready for the next round. */
+  ready: boolean;
+}
+
+/**
+ * What just happened, for the animations. Only the last step's, and only what everyone may know:
+ * each card in here is face up on the table at that moment.
+ */
+export type Move =
+  | { type: 'dealt' }
+  /** The first card of the discard pile. */
+  | { type: 'opened'; card: Card }
+  | { type: 'drew'; player: number }
+  /** The drawn card, or the top of the discard pile, went into `slot`. `card` came out and was discarded. */
+  | { type: 'swapped'; player: number; slot: number; from: 'pile' | 'discard'; card: Card }
+  /** The drawn card was discarded. */
+  | { type: 'discarded'; player: number; card: Card }
+  | { type: 'snapped'; player: number; slot: number; card: Card }
+  /** A wrong quick discard. `extra` is where the penalty cards went. */
+  | { type: 'missed'; player: number; slot: number; card: Card; extra: number[] }
+  | { type: 'called'; player: number }
+  /** Out of time with nothing to draw. */
+  | { type: 'passed'; player: number }
+  | { type: 'reshuffled' }
+  | { type: 'revealed' };
+
+/** One match. Plain JSON, so a host can store it anywhere. Holds every card: never send it to anyone, send `viewFor`. */
+export interface Game {
+  v: number;
+  phase: Phase;
+  settings: Settings;
+  /** From 1. */
+  round: number;
+  /** Who began round 1. It goes round the table from there. */
+  first: number;
+  players: Player[];
+  /** The last one is on top. */
+  pile: Card[];
+  /** The last one is on top. */
+  discard: Card[];
+  /** Another number for every card that lands on the discard pile. */
+  discardId: number;
+  /** While a quick discard is possible on the top card. The next player may draw from `until`. */
+  window: { until: number } | null;
+  /** Another number for every turn. */
+  turn: number;
+  current: number;
+  /** Drawn by `current`, not placed yet. */
+  drawn: Card | null;
+  caller: number | null;
+  /** When this phase or turn ends by itself, ms. null when no clock runs. In `reveal` that means too few players to go on. */
+  deadline: number | null;
+  /** Shown to everyone for a moment after a wrong quick discard. */
+  exposed: { player: number; slot: number; until: number }[];
+  /** From `reveal` until the next deal. */
+  result: RoundResult | null;
+  /** The next step replaces them. */
+  moves: Move[];
+}
+
+/** `turn` and `discard` say what the player was looking at, so that something that arrives late is not taken for something else. */
+export type Action =
+  | { type: 'draw'; turn: number }
+  /** The drawn card into `slot`. */
+  | { type: 'swap'; turn: number; slot: number }
+  /** The drawn card to the discard pile. */
+  | { type: 'discard'; turn: number }
+  /** The top of the discard pile into `slot`. */
+  | { type: 'take'; turn: number; discard: number; slot: number }
+  | { type: 'pedrito'; turn: number }
+  /** Quick discard, in your turn or not. */
+  | { type: 'snap'; discard: number; slot: number }
+  /** Ready for the next round. */
+  | { type: 'next'; round: number };
+
+export type GameEvent =
+  | { type: 'action'; player: number; action: Action }
+  /** Someone went away or came back. How long to wait before calling a lost connection "away" is up to the host. */
+  | { type: 'presence'; player: number; present: boolean }
+  /** The time `wakeAt` asked for has come. Too early or too often does no harm. */
+  | { type: 'wake' };
+
+/** wait: the quick discard still has the table. locked: you called Pedrito. */
+export type Refusal = 'not-your-turn' | 'wait' | 'locked' | 'bad-move';
+
+/** What the rules need from outside. */
+export interface Env { now: number; randomInt: RandomInt }
+
+export interface Step {
+  game: Game;
+  /** Something changed: send everyone their view again. */
+  tell: boolean;
+  /** Tell this player only. The game is as it was. A late message is no error: it is quietly ignored. */
+  error: Refusal | null;
+}
+
+export function createGame(players: number, settings: Settings, env: Env): Game {
+  if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) throw new RangeError(`Bad number of players: ${players}`);
+  const game: Game = {
+    v: GAME_VERSION, phase: 'memorize', settings: { ...settings }, round: 0, first: env.randomInt(players),
+    players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, ready: false })),
+    pile: [], discard: [], discardId: 0, window: null, turn: 0, current: 0, drawn: null, caller: null, deadline: null, exposed: [], result: null, moves: [],
+  };
+  deal(game, env);
+  return game;
+}
+
+/** A stored game, or null when there is none or an older version wrote it. */
+export function restoreGame(stored: unknown): Game | null {
+  const g = stored as Game | null | undefined;
+  return g?.v === GAME_VERSION ? g : null;
+}
+
+/** When to send the next `wake`. null: not until something else happens. With nobody there, the game stands still. */
+export function wakeAt(g: Game): number | null {
+  if (!g.players.some((p) => p.present)) return null;
+  const times = g.exposed.map((e) => e.until);
+  if (g.deadline !== null) times.push(endOf(g, g.deadline));
+  return times.length ? Math.min(...times) : null;
+}
+
+/** The only way a game changes. The one passed in is left as it was. */
+export function step(before: Game, event: GameEvent, env: Env): Step {
+  const g = JSON.parse(JSON.stringify(before)) as Game;
+  g.moves = [];
+  const shown = g.exposed.length;
+  g.exposed = g.exposed.filter((e) => env.now < e.until);
+  const did = event.type === 'action' ? act(g, event.player, event.action, env)
+    : event.type === 'presence' ? presence(g, event.player, event.present, env)
+    : wake(g, env);
+  if (did !== 'done' && did !== 'ignored') return { game: before, tell: false, error: did };
+  const tell = did === 'done' || g.exposed.length !== shown;
+  return { game: tell ? g : before, tell, error: null };
+}
+
+type Outcome = 'done' | 'ignored' | Refusal;
+
+// ---- What players do
+
+function act(g: Game, player: number, a: Action, env: Env): Outcome {
+  const me = g.players[player];
+  if (!me) return 'bad-move';
+  if (a.type === 'snap') return snap(g, player, a, env);
+  if (a.type === 'next') {
+    if (g.phase !== 'reveal' || a.round !== g.round || me.ready) return 'ignored';
+    me.ready = true;
+    goOnIfReady(g, env);
+    return 'done';
+  }
+
+  if (g.phase !== 'turn' || a.turn !== g.turn) return 'ignored';
+  if (g.current !== player) return 'not-your-turn';
+  switch (a.type) {
+    case 'draw':
+      if (g.drawn || !canDraw(g)) return 'bad-move';
+      if (mustWait(g, env.now)) return 'wait';
+      draw(g, env);
+      return 'done';
+
+    case 'swap': {
+      const old = me.slots[a.slot];
+      if (!g.drawn || !old) return 'bad-move';
+      me.slots[a.slot] = g.drawn;
+      placed(g, a.slot, 'pile', old, env);
+      return 'done';
+    }
+
+    case 'discard':
+      if (!g.drawn) return 'bad-move';
+      discardDrawn(g, env);
+      return 'done';
+
+    case 'take': {
+      const old = me.slots[a.slot];
+      if (g.drawn || !old) return 'bad-move';
+      // A quick discard got there first: this is not the card they chose.
+      if (a.discard !== g.discardId) return 'ignored';
+      if (mustWait(g, env.now)) return 'wait';
+      me.slots[a.slot] = g.discard.pop()!;
+      placed(g, a.slot, 'discard', old, env);
+      return 'done';
+    }
+
+    case 'pedrito':
+      if (g.drawn || g.caller !== null) return 'bad-move';
+      g.caller = player;
+      g.moves.push({ type: 'called', player });
+      // The quick discard stays open, if it was.
+      nextTurn(g, env);
+      return 'done';
+  }
+}
+
+/** Whoever arrives first wins, because the host hands over one event at a time. */
+function snap(g: Game, player: number, { discard, slot }: Extract<Action, { type: 'snap' }>, env: Env): Outcome {
+  // Too late, for whatever reason: no penalty, and nobody learns which card it was.
+  if (!g.window || discard !== g.discardId) return 'ignored';
+  if (player === g.caller) return 'locked';
+  const me = g.players[player]!, card = me.slots[slot];
+  if (!card) return 'bad-move';
+
+  if (matches(card, g.discard.at(-1)!)) {
+    me.slots[slot] = null;
+    cover(g, player, slot);
+    land(g, card);
+    g.moves.push({ type: 'snapped', player, slot, card });
+    if (me.slots.every((c) => c === null)) endRound(g, env, player);
+    else if (g.phase === 'lastSnap') endRound(g, env);
+    return 'done';
+  }
+
+  // Already lying face up as wrong: a second tap, not a second try.
+  if (g.exposed.some((e) => e.player === player && e.slot === slot)) return 'ignored';
+  const extra: number[] = [];
+  for (let i = 0; i < g.settings.snapPenalty && canDraw(g); i++) extra.push(addCard(me, fromPile(g, env)));
+  g.exposed.push({ player, slot, until: env.now + g.settings.expose * SECOND });
+  g.moves.push({ type: 'missed', player, slot, card, extra });
+  return 'done';
+}
+
+/** Into the first empty place, or a new one at the end. Nothing else moves. */
+function addCard({ slots }: Player, card: Card): number {
+  const gap = slots.indexOf(null), slot = gap < 0 ? slots.length : gap;
+  slots[slot] = card;
+  return slot;
+}
+
+function placed(g: Game, slot: number, from: 'pile' | 'discard', card: Card, env: Env): void {
+  const player = g.current;
+  g.drawn = null;
+  cover(g, player, slot);
+  land(g, card, env);
+  g.moves.push({ type: 'swapped', player, slot, from, card });
+  nextTurn(g, env);
+}
+
+function discardDrawn(g: Game, env: Env): void {
+  const card = g.drawn!;
+  g.drawn = null;
+  land(g, card, env);
+  g.moves.push({ type: 'discarded', player: g.current, card });
+  nextTurn(g, env);
+}
+
+/** Another card is in this place now, or none. */
+function cover(g: Game, player: number, slot: number): void {
+  g.exposed = g.exposed.filter((e) => e.player !== player || e.slot !== slot);
+}
+
+// ---- The piles
+
+/** With `env`, the card opens a quick discard. One that came from a quick discard does not, so there is one for each turn at most. */
+function land(g: Game, card: Card, env?: Env): void {
+  g.discard.push(card);
+  g.discardId++;
+  g.window = env ? { until: env.now + g.settings.snap * SECOND } : null;
+}
+
+const mustWait = (g: Game, now: number): boolean => g.window !== null && now < g.window.until;
+
+/** false only when players hold every card but the top of the discard pile. */
+export const canDraw = (g: Game): boolean => g.pile.length > 0 || g.discard.length > 1;
+
+function fromPile(g: Game, env: Env): Card {
+  if (!g.pile.length) {
+    const top = g.discard.pop()!;
+    g.pile = shuffle(g.discard, env.randomInt);
+    g.discard = [top];
+    g.moves.push({ type: 'reshuffled' });
+  }
+  return g.pile.pop()!;
+}
+
+function draw(g: Game, env: Env): void {
+  g.window = null;
+  g.drawn = fromPile(g, env);
+  g.moves.push({ type: 'drew', player: g.current });
+}
+
+// ---- Rounds and turns
+
+function deal(g: Game, env: Env): void {
+  g.pile = shuffle(DECK, env.randomInt);
+  for (const p of g.players) Object.assign(p, { slots: g.pile.splice(-CARDS_EACH), ready: false });
+  Object.assign(g, { phase: 'memorize', round: g.round + 1, discard: [], window: null, drawn: null, caller: null, exposed: [], result: null });
+  g.deadline = env.now + g.settings.memorize * SECOND;
+  g.moves.push({ type: 'dealt' });
+}
+
+function open(g: Game, env: Env): void {
+  const card = g.pile.pop()!;
+  land(g, card, env);
+  g.moves.push({ type: 'opened', card });
+  startTurn(g, (g.first + g.round - 1) % g.players.length, env);
+}
+
+function startTurn(g: Game, player: number, { now }: Env): void {
+  const clock = g.players[player]!.present ? g.settings.turn : AWAY_SECONDS;
+  Object.assign(g, { phase: 'turn', turn: g.turn + 1, current: player, drawn: null });
+  // Time spent waiting for the quick discard is not theirs to lose.
+  g.deadline = Math.max(now, g.window?.until ?? 0) + clock * SECOND;
+}
+
+function nextTurn(g: Game, env: Env): void {
+  const next = (g.current + 1) % g.players.length;
+  if (next !== g.caller) return startTurn(g, next, env);
+  // Everyone had their last turn.
+  if (!g.window) return endRound(g, env);
+  g.phase = 'lastSnap';
+  g.deadline = env.now + g.settings.lastSnap * SECOND;
+}
+
+function endRound(g: Game, env: Env, emptied: number | null = null): void {
+  const hands = g.players.map((p) => p.slots.filter((c) => c !== null));
+  g.result = scoreRound({ hands, caller: g.caller, emptied, callPenalty: g.settings.callPenalty });
+  g.players.forEach((p, i) => { p.total += g.result!.players[i]!.points; });
+  Object.assign(g, { phase: 'reveal', window: null, drawn: null, exposed: [], deadline: env.now + REVEAL_SECONDS * SECOND });
+  g.moves.push({ type: 'revealed' });
+}
+
+const presentCount = (g: Game): number => g.players.filter((p) => p.present).length;
+
+function goOnIfReady(g: Game, env: Env): void {
+  const here = g.players.filter((p) => p.present);
+  if (here.length && here.every((p) => p.ready)) goOn(g, env);
+}
+
+/** After the reveal: the next round, the end, or a stop until enough players are back. */
+function goOn(g: Game, env: Env): void {
+  if (g.players.some((p) => p.total > g.settings.pointLimit)) Object.assign(g, { phase: 'finished', deadline: null });
+  else if (presentCount(g) >= MIN_PLAYERS) deal(g, env);
+  else g.deadline = null;
+}
+
+// ---- Coming and going
+
+function presence(g: Game, player: number, present: boolean, env: Env): Outcome {
+  const them = g.players[player];
+  if (!them || them.present === present) return 'ignored';
+  const wasEmpty = presentCount(g) === 0;
+  them.present = present;
+
+  if (g.phase === 'turn' && g.deadline !== null) {
+    const from = Math.max(env.now, g.window?.until ?? 0);
+    // The game stood still, so whoever's turn it was starts it afresh.
+    if (wasEmpty) g.deadline = from + (g.players[g.current]!.present ? g.settings.turn : AWAY_SECONDS) * SECOND;
+    // Coming back does not add time: losing signal must not be a way to think longer.
+    else if (!present && g.current === player) g.deadline = Math.min(g.deadline, from + AWAY_SECONDS * SECOND);
+  } else if (g.phase === 'reveal') {
+    if (g.deadline !== null) goOnIfReady(g, env);
+    else if (presentCount(g) >= MIN_PLAYERS) deal(g, env);
+  }
+  return 'done';
+}
+
+// ---- Time
+
+function wake(g: Game, env: Env): Outcome {
+  if (g.deadline === null || env.now < endOf(g, g.deadline)) return 'ignored';
+  if (g.phase === 'memorize') open(g, env);
+  else if (g.phase === 'turn') playForThem(g, env);
+  else if (g.phase === 'lastSnap') endRound(g, env);
+  else goOn(g, env);
+  return 'done';
+}
+
+/** Out of time: discard what they drew, or draw a card and discard it. */
+function playForThem(g: Game, env: Env): void {
+  if (!g.drawn && !canDraw(g)) {
+    g.moves.push({ type: 'passed', player: g.current });
+    return nextTurn(g, env);
+  }
+  if (!g.drawn) draw(g, env);
+  discardDrawn(g, env);
+}
+
+/** Only where a player's own action could be on its way. */
+const endOf = (g: Game, deadline: number): number => deadline + (g.phase === 'turn' || g.phase === 'lastSnap' ? GRACE_MS : 0);

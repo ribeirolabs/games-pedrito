@@ -1,0 +1,77 @@
+import type { Card } from './cards.ts';
+import { canDraw, type Game, type Move, type Phase } from './game.ts';
+import { winnersOf, type RoundResult } from './score.ts';
+import type { Settings } from './settings.ts';
+
+/** null: an empty place. 'down': a card you may not see. */
+export type SlotView = Card | 'down' | null;
+
+export interface PlayerView {
+  slots: SlotView[];
+  total: number;
+  present: boolean;
+  ready: boolean;
+}
+
+/** The game as one player may see it. */
+export interface GameView {
+  you: number;
+  phase: Phase;
+  settings: Settings;
+  round: number;
+  players: PlayerView[];
+  /** How many cards are left to draw. */
+  pile: number;
+  canDraw: boolean;
+  /** The top of the discard pile only. What lies under it is for the players to remember. */
+  discard: { id: number; card: Card } | null;
+  /** A quick discard is possible on that card. */
+  snapOpen: boolean;
+  /** In `turn` only. `from`: when the player may draw or take, server time in ms. */
+  turn: { id: number; player: number; from: number | null; /** Has drawn and is deciding. */ drew: boolean } | null;
+  /** What you drew. Never anyone else's. */
+  drawn: Card | null;
+  caller: number | null;
+  /** Server time, ms. */
+  deadline: number | null;
+  /** In `reveal` and `finished`. */
+  result: RoundResult | null;
+  /** In `finished`. */
+  winners: number[] | null;
+  moves: Move[];
+}
+
+/** Built field by field, so nothing gets out by accident. */
+export function viewFor(g: Game, you: number): GameView {
+  const top = g.discard.at(-1);
+  const playing = g.phase === 'turn';
+  return {
+    you,
+    phase: g.phase,
+    settings: g.settings,
+    round: g.round,
+    players: g.players.map((p, player) => ({
+      slots: p.slots.map((card, slot) => (card === null ? null : maySee(g, you, player, slot) ? card : 'down')),
+      total: p.total,
+      present: p.present,
+      ready: p.ready,
+    })),
+    pile: g.pile.length,
+    canDraw: canDraw(g),
+    discard: top ? { id: g.discardId, card: top } : null,
+    snapOpen: g.window !== null,
+    turn: playing ? { id: g.turn, player: g.current, from: g.window?.until ?? null, drew: g.drawn !== null } : null,
+    drawn: playing && g.current === you ? g.drawn : null,
+    caller: g.caller,
+    deadline: g.deadline,
+    result: g.result,
+    winners: g.phase === 'finished' ? winnersOf(g.players.map((p) => p.total)) : null,
+    moves: g.moves,
+  };
+}
+
+function maySee(g: Game, you: number, player: number, slot: number): boolean {
+  if (g.phase === 'memorize') return player === you;
+  if (g.phase === 'reveal' || g.phase === 'finished') return true;
+  return g.exposed.some((e) => e.player === player && e.slot === slot);
+}

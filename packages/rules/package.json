@@ -1,0 +1,10 @@
+{
+  "name": "@pedrito/rules",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pedrito: a whole match as a pure state machine. No network, no timers, no interface.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." }
+}
