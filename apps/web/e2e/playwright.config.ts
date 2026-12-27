@@ -12,5 +12,5 @@ export default defineConfig({
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL: url, screenshot: 'only-on-failure' },
-  webServer: { command: `pnpm exec wrangler dev --port ${port}`, cwd: '..', url, reuseExistingServer: false, timeout: 60_000, env: { WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' } },
+  webServer: { command: `pnpm exec wrangler dev --port ${port} --inspector-port ${port + 1000}`, cwd: '..', url, reuseExistingServer: false, timeout: 60_000, env: { WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' } },
 });
