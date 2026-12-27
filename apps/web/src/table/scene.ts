@@ -171,6 +171,7 @@ export class Scene {
         old.show(m.card, settings);
         this.toPile(old);
         S.swap();
+        this.special(m.player);
         return this.landed();
       }
       case 'discarded': {
@@ -179,7 +180,7 @@ export class Scene {
         b.show(m.card, settings);
         this.toPile(b);
         S.slide();
-        if (m.player === v.you && v.turn?.player === v.you && v.turn.power) this.announce(v.turn.power);
+        this.special(m.player);
         return this.landed();
       }
       case 'snapped': case 'paired': {
@@ -417,7 +418,8 @@ export class Scene {
     const v = this.p.view, using = this.using();
     if (v.phase === 'choose') return this.choosing();
     if (v.phase !== 'turn') return false;
-    if (using) return using === '7' || (using === '9' && !this.offer);
+    // A second tap on the card that just went in must not choose it.
+    if (using) return !this.announcing && (using === '7' || (using === '9' && !this.offer));
     return !!this.pairing || !!v.drawn || this.taking || (v.snapOpen && this.count() > 2);
   }
   private canTapTheirs(): boolean { const using = this.using(); return this.focus && (using === '8' || (using === '9' && !!this.offer)); }
@@ -736,6 +738,10 @@ export class Scene {
     const half = e.offsetWidth / 2 + 8, left = clamp(x, half, this.l.width - half), at = (dy: number, size: number) => `translate(${left}px,${y + dy}px) translate(-50%,-50%) rotate(-5deg) scale(${size})`;
     e.animate([{ transform: at(0, 0), opacity: 1 }, { transform: at(-8, 1.35), offset: .14 }, { transform: at(-10, 1), offset: .25 }, { transform: at(-16, 1), offset: .75, opacity: 1 }, { transform: at(-40, .9), opacity: 0 }], { duration: 1_500, easing: 'ease-out', fill: 'forwards' });
     this.later(1_500, () => e.remove());
+  }
+  private special(player: number): void {
+    const power = this.using();
+    if (power && player === this.p.view.you) this.announce(power);
   }
   private announce(power: Power): void {
     this.announcing = true;
