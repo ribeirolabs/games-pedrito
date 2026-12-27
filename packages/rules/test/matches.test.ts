@@ -5,7 +5,7 @@ import { Host } from './host.ts';
 /** Whole matches of careless, late, clumsy and absent players. `Host` checks the deck and every message sent. */
 test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed) => {
   const players = 2 + (Math.floor(seed / 4) % 4);
-  const h = new Host(players, { snapPenalty: seed % 4, snap: seed % 3, seen: 1 + (seed % 4), decks: 1 + (seed % 2), jokers: Math.floor(seed / 2) % 2, queen: Math.floor(seed / 3) % 2, powers: seed % 5 ? 1 : 0, pointLimit: 60 }, seed);
+  const h = new Host(players, { snapPenalty: seed % 4, snap: seed % 3, seen: 1 + (seed % 4), decks: 1 + (seed % 2), queen: Math.floor(seed / 3) % 2, powers: seed % 5 ? 1 : 0, pointLimit: 60 }, seed);
   const chance = (percent: number) => h.random(100) < percent;
 
   for (let i = 0; h.game.phase !== 'finished'; i++) {

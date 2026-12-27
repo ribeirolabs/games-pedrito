@@ -28,12 +28,14 @@ const ANNOUNCE_MS = 1_400;
 
 interface Button { label: string; look?: 'red' | 'gold'; off?: boolean; do: () => void }
 
+const EYE = '<svg viewBox="0 0 48 48" role="img" aria-label="vendo uma carta"><path d="M2 24C8 13 15 8 24 8s16 5 22 16c-6 11-13 16-22 16S8 35 2 24z" fill="#fff"/><circle cx="24" cy="24" r="10" fill="#0b6fa8"/><circle cx="24" cy="24" r="5" fill="#04121b"/></svg>';
+
 const HTML = `
   <div class="world">
     <div class="felt"><b>Pedrito</b><i></i></div>
     <button type="button" class="stack"><i></i><i></i><i></i><i></i><span class="back"></span><b></b></button>
     <div class="dark"></div><div class="ring"></div>
-    <div class="holes"></div><div class="cards"></div><div class="plates"></div><div class="watches" aria-hidden="true"></div>
+    <div class="holes"></div><div class="cards"></div><div class="plates"></div>
   </div>
   <canvas class="effects" aria-hidden="true"></canvas>
   <p class="said" aria-live="polite"></p>
@@ -53,7 +55,7 @@ export class Scene {
   private drawn: Body | null = null;
   private readonly bodies = new Set<Body>();
   private readonly fx: Effects;
-  private readonly at: Record<'world' | 'felt' | 'stack' | 'ring' | 'holes' | 'cards' | 'plates' | 'watches' | 'said' | 'prompt' | 'actions' | 'slam' | 'special', HTMLElement>;
+  private readonly at: Record<'world' | 'felt' | 'stack' | 'ring' | 'holes' | 'cards' | 'plates' | 'said' | 'prompt' | 'actions' | 'slam' | 'special', HTMLElement>;
   private readonly plates = new Map<number, HTMLElement>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly watches: ResizeObserver[] = [];
@@ -76,7 +78,7 @@ export class Scene {
   private offer: Body | null = null;
   private peeked: Body | null = null;
   /** Cards that someone else is looking at now, and what shows it. */
-  private readonly watched = new Map<Body, { by: number; el: HTMLElement }>();
+  private readonly watched = new Map<Body, { by: number; eye: HTMLElement }>();
   /** At the start of a round: the places they tapped to see. */
   private seeing: number[] = [];
   private announcing = false;
@@ -96,7 +98,7 @@ export class Scene {
     this.p = props;
     root.innerHTML = HTML;
     const get = (name: string) => root.querySelector<HTMLElement>(`:scope .${name}`)!;
-    this.at = { world: get('world'), felt: get('felt'), stack: get('stack'), ring: get('ring'), holes: get('holes'), cards: get('cards'), plates: get('plates'), watches: get('watches'), said: get('said'), prompt: get('prompt'), actions: get('actions'), slam: get('slam'), special: get('special') };
+    this.at = { world: get('world'), felt: get('felt'), stack: get('stack'), ring: get('ring'), holes: get('holes'), cards: get('cards'), plates: get('plates'), said: get('said'), prompt: get('prompt'), actions: get('actions'), slam: get('slam'), special: get('special') };
     this.fx = new Effects(root.querySelector('canvas')!);
     this.at.felt.style.backgroundImage = drawFelt();
     const back = () => root.style.setProperty('--back', drawBack());
@@ -155,10 +157,10 @@ export class Scene {
 
   /** Carries one move out with the cards that are on the table. Whatever does not fit is left for `match`. */
   private play(m: Move, before: GameView): void {
-    const v = this.p.view, powers = v.settings.powers > 0, hand = 'player' in m ? this.hands[m.player] ??= [] : [];
+    const v = this.p.view, { settings } = v, hand = 'player' in m ? this.hands[m.player] ??= [] : [];
     switch (m.type) {
       case 'dealt': return this.deal();
-      case 'opened': { const b = this.spawn(); b.show(m.card, powers); this.toPile(b); S.flip(); return; }
+      case 'opened': { const b = this.spawn(); b.show(m.card, settings); this.toPile(b); S.flip(); return; }
       case 'drew': this.drawn = this.spawn(); S.slide(); if (m.player === v.you) this.later(90, () => S.flip()); return;
       case 'swapped': {
         const old = hand[m.slot] ?? this.spawn();
@@ -166,7 +168,7 @@ export class Scene {
         if (m.from === 'pile') this.drawn = null;
         into.hide(this.last);
         hand[m.slot] = into;
-        old.show(m.card, powers);
+        old.show(m.card, settings);
         this.toPile(old);
         S.swap();
         return this.landed();
@@ -174,7 +176,7 @@ export class Scene {
       case 'discarded': {
         const b = this.drawn ?? this.spawn();
         this.drawn = null;
-        b.show(m.card, powers);
+        b.show(m.card, settings);
         this.toPile(b);
         S.slide();
         if (m.player === v.you && v.turn?.player === v.you && v.turn.power) this.announce(v.turn.power);
@@ -185,7 +187,7 @@ export class Scene {
         m.slots.forEach((slot, i) => {
           const b = hand[slot] ?? this.spawn();
           hand[slot] = null;
-          b.show(m.cards[i]!, powers);
+          b.show(m.cards[i]!, settings);
           this.toPile(b);
         });
         if (top) this.pile.push(top);
@@ -242,7 +244,7 @@ export class Scene {
 
   /** Makes the table hold exactly what the view says: nothing more, nothing less, and no face it should not show. */
   private match(): void {
-    const v = this.p.view, powers = v.settings.powers > 0;
+    const v = this.p.view, { settings } = v;
     this.hands.length = v.players.length;
     v.players.forEach((p, i) => {
       const hand = this.hands[i] ??= [];
@@ -250,16 +252,16 @@ export class Scene {
         const card = p.slots[slot] ?? null;
         if (card === null) { this.kill(hand[slot]); hand[slot] = null; continue; }
         const b = hand[slot] ??= this.spawn();
-        if (card === 'down') b.hide(this.last); else b.show(card, powers);
+        if (card === 'down') b.hide(this.last); else b.show(card, settings);
       }
       hand.length = p.slots.length;
     });
     const top = this.pile.at(-1);
     if (!v.discard) { this.pile.forEach((b) => this.kill(b)); this.pile = []; }
-    else if (top?.card !== v.discard.card) { const b = this.spawn(); b.show(v.discard.card, powers); this.toPile(b); }
+    else if (top?.card !== v.discard.card) { const b = this.spawn(); b.show(v.discard.card, settings); this.toPile(b); }
     while (this.pile.length > 4) this.kill(this.pile.shift());
     if (!v.turn?.drew) { this.kill(this.drawn); this.drawn = null; }
-    else { this.drawn ??= this.spawn(); if (v.drawn) this.drawn.show(v.drawn, powers); }
+    else { this.drawn ??= this.spawn(); if (v.drawn) this.drawn.show(v.drawn, settings); }
 
     const held = new Set([...this.hands.flat(), ...this.pile, this.drawn]);
     this.bodies.forEach((b) => { if (!held.has(b)) this.kill(b); });
@@ -273,25 +275,27 @@ export class Scene {
     for (const b of this.watched.keys()) if (this.over() || !this.hands.some((h) => h.includes(b))) this.unwatch(b);
   }
 
-  /** Everyone sees who is looking at which card, for as long as it lasts. */
+  /** Everyone sees who is looking at which card, for as long as it lasts: an eye on both. */
   private watch(b: Body, by: number, owner: number): void {
-    const { you, settings } = this.p.view, el = document.createElement('div'), text = document.createElement('b');
+    const { you, settings } = this.p.view, eye = document.createElement('span');
     this.unwatch(b);
-    text.textContent = `${this.name(by)} vê ${owner === by ? 'a própria carta' : owner === you ? 'a sua carta' : `a carta de ${this.name(owner)}`}`;
-    el.innerHTML = '<i></i><svg viewBox="0 0 48 48"><path d="M3 24C9 13 16 9 24 9s15 4 21 15c-6 11-13 15-21 15S9 35 3 24z" fill="#fff"/><circle cx="24" cy="24" r="9.500" fill="#0b6fa8"/><circle cx="24" cy="24" r="4.500" fill="#04121b"/></svg>';
-    el.append(text);
-    if (owner === you) el.className = 'yours';
-    this.at.watches.append(el);
-    this.watched.set(b, { by, el });
+    eye.className = 'eye';
+    eye.innerHTML = EYE;
+    b.el.append(eye);
+    this.watched.set(b, { by, eye });
     b.kick(3);
     S.peek();
     if (owner === you) this.shake(7);
-    this.later(settings.peek * 1000, () => { if (this.watched.get(b)?.el === el) { this.unwatch(b); this.arrange(); } });
+    this.later(settings.peek * 1000, () => { if (this.watched.get(b)?.eye === eye) { this.unwatch(b); this.arrange(); } });
   }
   private unwatch(b: Body): void {
-    this.watched.get(b)?.el.remove();
+    this.watched.get(b)?.eye.remove();
     this.watched.delete(b);
-    b.el.classList.remove('watched');
+  }
+  /** Is looking at a card, or about to choose which. */
+  private isLooking(p: number): boolean {
+    const { turn, you } = this.p.view;
+    return !this.over() && ((turn?.player === p && (turn.power === '7' || turn.power === '8')) || (p === you && !!this.peeked) || [...this.watched.values()].some((w) => w.by === p));
   }
 
   private spawn(): Body {
@@ -537,7 +541,8 @@ export class Scene {
         const chosen = (mine && seeing.includes(slot)) || b === this.offer || !!this.pairing?.includes(b), up = b.shown && !b.held, peeking = b === this.peeked && up;
         b.to = b === this.offer && focus ? { x: l.width - (l.big ? 60 : 40), y: l.foot - (l.big ? 70 : 42), w: l.big ? 74 : 46, rot: 4, up: false, z: 90 }
           : { ...to, y: to.y - (chosen && v.phase !== 'choose' ? to.w * .1 : 0), rot: 0, up, z: 10 + slot + (peeking || b.wrong ? 80 : 0), slow: !!spots || this.last < this.gliding };
-        if (this.watched.has(b)) { b.to.w *= mine ? 1.08 : 1.22; b.to.z += 70; b.el.classList.add('watched'); }
+        if (this.watched.has(b)) { b.to.w *= mine ? 1.08 : 1.22; b.to.z += 70; }
+        b.el.classList.toggle('watched', peeking || this.watched.has(b));
         if (peeking) {
           // Someone else's card is small on a phone, so the one you look at comes closer.
           const w = b.to.w = mine ? to.w * 1.12 : Math.max(to.w * 1.3, l.me.w);
@@ -580,7 +585,6 @@ export class Scene {
     this.root.classList.toggle('peeking', !!this.peeked);
     this.phase = this.standing();
     this.drawPlates(players, others, focus);
-    this.drawWatches(others, focus);
     this.speak(focus);
   }
 
@@ -597,25 +601,6 @@ export class Scene {
     if (el.dataset.face !== face) el.dataset.face = face;
   }
 
-  /** The middle of someone's plate. */
-  private plateAt(p: number, others: readonly number[], focus: boolean): { x: number; y: number } {
-    const { l } = this, mine = p === this.p.view.you, spot = this.spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]);
-    return spot ? { x: clamp(spot.x, l.plateWidth / 2 + 3, l.width - l.plateWidth / 2 - 3), y: spot.y } : { x: l.me.x, y: l.foot - l.plate / 2 + (focus ? 300 : 0) };
-  }
-
-  /** From whoever is looking to the card. */
-  private drawWatches(others: readonly number[], focus: boolean): void {
-    for (const [b, { by, el }] of this.watched) {
-      const { x, y, w } = b.to!, from = this.plateAt(by, others, focus), [beam, eye, text] = el.children as unknown as [HTMLElement, SVGElement, HTMLElement];
-      beam.style.width = `${Math.hypot(x - from.x, y - from.y)}px`;
-      beam.style.transform = `translate(${from.x}px,${from.y}px) rotate(${Math.atan2(y - from.y, x - from.x)}rad)`;
-      const size = Math.max(30, w * .72), half = text.offsetWidth / 2 + 6;
-      eye.style.width = eye.style.height = `${size}px`;
-      eye.style.transform = `translate(${x - size / 2}px,${y - size / 2}px)`;
-      text.style.transform = `translate(${clamp(x, half, this.l.width - half)}px,${y + size / 2 + 2}px) translateX(-50%)`;
-    }
-  }
-
   private drawPlates(players: readonly number[], others: readonly number[], focus: boolean): void {
     const v = this.p.view, { l, telling } = this, over = this.over(), caller = v.result?.caller, low = v.phase === 'finished' ? v.winners ?? [] : [];
     this.plates.forEach((el, p) => { if (!players.includes(p)) { el.remove(); this.plates.delete(p); } });
@@ -628,16 +613,18 @@ export class Scene {
         this.plates.set(p, el);
         this.at.plates.append(el);
       }
-      const mine = p === v.you, them = v.players[p]!, { x, y } = this.plateAt(p, others, focus);
+      const mine = p === v.you, them = v.players[p]!, spot = this.spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]), looking = this.isLooking(p);
+      const x = spot ? clamp(spot.x, l.plateWidth / 2 + 3, l.width - l.plateWidth / 2 - 3) : l.me.x, y = spot ? spot.y : l.foot - l.plate / 2 + (focus ? 300 : 0);
       el.style.transform = `translate(${x}px,${y}px)`;
       el.style.setProperty('--h', `${l.plate}px`);
       el.style.setProperty('--w', `${l.plateWidth}px`);
       const counting = !!telling && !telling.paid, sum = over && !counting ? v.result?.players[p]?.sum : undefined, note = over ? [caller === p && 'Pedrito!', sum !== undefined && `soma ${sum}`].filter(Boolean).join(' ') : this.p.note?.(p) ?? (them.present ? '' : 'ausente');
       const wins = v.phase === 'finished' ? low.includes(p) : v.phase === 'reveal' && (!telling || telling.verdict) && v.result?.players[p]?.sum === best;
-      el.className = `plate${mine ? ' me' : ''}${v.turn?.player === p ? ' on' : ''}${!over && note ? ' off' : ''}${counting ? ' sum' : ''}${over && caller === p ? ' caller' : ''}${wins ? ' wins' : ''}`;
+      el.className = `plate${mine ? ' me' : ''}${v.turn?.player === p ? ' on' : ''}${!over && note ? ' off' : ''}${counting ? ' sum' : ''}${over && caller === p ? ' caller' : ''}${wins ? ' wins' : ''}${looking ? ' looking' : ''}`;
       const [name, total] = el.firstElementChild!.children as unknown as [HTMLElement, HTMLElement];
       name.textContent = mine ? 'Você' : this.p.names[p] ?? '';
-      total.textContent = String(counting ? telling.sums.get(p) ?? '?' : them.total);
+      if (looking) { if (!total.firstElementChild) total.innerHTML = EYE; }
+      else total.textContent = String(counting ? telling.sums.get(p) ?? '?' : them.total);
       el.lastElementChild!.textContent = note;
     }
   }

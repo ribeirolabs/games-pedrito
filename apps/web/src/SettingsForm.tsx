@@ -3,9 +3,9 @@ import { DEFAULT_SETTINGS, SETTINGS_RANGE, type Settings } from '@pedrito/rules'
 import { SETTING_LABELS } from './texts.ts';
 
 /** 0 or 1. */
-const YES_NO: ReadonlySet<keyof Settings> = new Set(['jokers', 'queen', 'powers']);
+const YES_NO: ReadonlySet<keyof Settings> = new Set(['queen', 'powers']);
 const GROUPS: readonly (readonly [string, readonly (keyof Settings)[]])[] = [
-  ['Cartas', ['seen', 'decks', 'jokers', 'queen', 'powers']],
+  ['Cartas', ['seen', 'decks', 'queen', 'powers']],
   ['Tempos', ['memorize', 'choose', 'turn', 'snap', 'expose', 'power', 'peek']],
   ['Pontos', ['snapPenalty', 'callPenalty', 'pointLimit']],
 ];
@@ -16,7 +16,7 @@ if (MISSING.length) throw new Error(`Settings in no group: ${MISSING}`);
 /** The rules that say most about a game, in one line. */
 export const summary = (s: Settings): string => [
   s.seen === 1 ? '1 carta vista' : `${s.seen} cartas vistas`, s.decks === 1 ? '1 baralho' : `${s.decks} baralhos`,
-  s.jokers && 'com curingas', !s.queen && 'dama de espadas vale 12', !s.powers && 'sem especiais', `até ${s.pointLimit} pontos`,
+  !s.queen && 'dama de espadas vale 12', !s.powers && 'sem especiais', `até ${s.pointLimit} pontos`,
 ].filter(Boolean).join(', ');
 
 /** The options come from the rules. Without `onChange` it only shows them. A dot marks what is not as usual. */

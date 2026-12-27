@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { pointsOf, type Card, type Settings } from '@pedrito/rules';
+import { DEFAULT_SETTINGS, pointsOf, type Card, type Settings } from '@pedrito/rules';
 import { drawBack, drawFelt, paintFace, SYMBOLS } from './table/art.ts';
 import { S } from './table/sound.ts';
 import './table/table.css';
@@ -29,10 +29,10 @@ export function Page({ className = '', children }: { className?: string; childre
   );
 }
 
-/** A card outside the table. null: face down. */
-function PaperCard({ card, down = card === null }: { card: Card | null; down?: boolean }) {
+/** A card outside the table. */
+function PaperCard({ card, down = false, marks = DEFAULT_SETTINGS }: { card: Card; down?: boolean; marks?: Settings }) {
   const face = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (card) paintFace(face.current!, card, true); }, [card]);
+  useEffect(() => { paintFace(face.current!, card, marks); }, [card, marks]);
   return <span className={`card${down ? ' down' : ''}`}><span className="shadow" /><span className="back" /><span ref={face} className="face" /></span>;
 }
 
@@ -137,14 +137,13 @@ export function CardValues({ settings }: { settings: Settings }) {
   const worth = (card: Card) => pointsOf(card, settings), rows: [Card, string, string][] = [
     ['As', 'Ás', `${worth('As')}`], ['5h', 'Números', '2 a 10'], ['Jc', 'Valete', `${worth('Jc')}`], ['Qh', 'Dama', `${worth('Qh')}`],
     ...(settings.queen ? [['Qs', 'Dama de espadas', `${worth('Qs')}`] as [Card, string, string]] : []),
-    ['Kh', 'Rei vermelho', `${worth('Kh')}`], ['Ks', 'Rei preto', `${worth('Ks')}`],
-    ...(settings.jokers ? [['X1', 'Curinga', `${worth('X1')}`] as [Card, string, string]] : []),
+    ['Kh', 'Rei', `${worth('Kh')}`],
   ];
   const powers: [Card, string][] = [['7c', 'Veja uma carta sua'], ['8d', 'Veja a carta de alguém'], ['9s', 'Troque uma sua com a de alguém']];
   return (
     <div className="values">
-      <ul>{rows.map(([card, name, points]) => <li key={card}><span className="mini"><PaperCard card={card} /></span><span>{name}</span><b>{points}</b></li>)}</ul>
-      {settings.powers > 0 && <><p>Compre uma destas e descarte para usar:</p><ul className="powers">{powers.map(([card, does]) => <li key={card}><span className="mini"><PaperCard card={card} /></span><span>{does}</span></li>)}</ul></>}
+      <ul>{rows.map(([card, name, points]) => <li key={card}><span className="mini"><PaperCard card={card} marks={settings} /></span><span>{name}</span><b>{points}</b></li>)}</ul>
+      {settings.powers > 0 && <><p>Compre uma destas e descarte para usar:</p><ul className="powers">{powers.map(([card, does]) => <li key={card}><span className="mini"><PaperCard card={card} marks={settings} /></span><span>{does}</span></li>)}</ul></>}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export class Host {
     for (const m of g.moves) if (m.type === 'snapped' || m.type === 'paired') m.cards.forEach((c) => known.add(c));
     // Reads the message as an attacker would: as text.
     const text = JSON.stringify(viewFor(g, you));
-    for (const [word] of text.matchAll(/\b(?:[2-9TJQKA][shdc]|X[12])\b/g)) if (!known.has(word)) throw new Error(`Player ${you} was sent ${word} in ${g.phase}`);
+    for (const [word] of text.matchAll(/\b[2-9TJQKA][shdc]\b/g)) if (!known.has(word)) throw new Error(`Player ${you} was sent ${word} in ${g.phase}`);
 
     // Put another card in every place they may not see: their message has to stay the same to the letter.
     const deck = deckFor(g.settings), swap = (c: Card): Card => deck[(deck.indexOf(c) + 1) % deck.length]!;
@@ -126,11 +126,11 @@ export class Host {
   }
 }
 
-/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack with jokers, every card worth its rank,
+/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack, a queen of spades worth 12,
  * all four cards seen at the start, and a 7, 8 or 9 that does nothing, unless `settings` says otherwise. */
 export function table(setup: { hands: string[]; top: string; next?: string }, settings: Partial<Settings> = {}): Host {
   for (let seed = 1; ; seed++) {
-    const h = new Host(setup.hands.length, { decks: 1, jokers: 1, queen: 0, powers: 0, seen: 4, ...settings }, seed);
+    const h = new Host(setup.hands.length, { decks: 1, queen: 0, powers: 0, seen: 4, ...settings }, seed);
     if (h.game.first !== 0) continue;
     return h.pass(h.game.settings.memorize).arrange(setup);
   }

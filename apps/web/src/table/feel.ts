@@ -1,5 +1,5 @@
 import type { Card } from '@pedrito/rules';
-import { paintFace } from './art.ts';
+import { paintFace, wipeFace, type Marks } from './art.ts';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FEEL = calm ? { k: 170, d: 26, tilt: 0 } : { k: 330, d: 25, tilt: 1 };
@@ -46,10 +46,10 @@ export class Body {
     this.face = this.el.lastElementChild as HTMLElement;
   }
 
-  show(card: Card, powers: boolean): void {
+  show(card: Card, marks: Marks): void {
     this.wipe = 0;
     this.shown = true;
-    if (this.card !== card) paintFace(this.face, this.card = card, powers);
+    if (this.card !== card) paintFace(this.face, this.card = card, marks);
   }
   /** The face is wiped once it has turned away. */
   hide(now: number): void {
@@ -68,7 +68,7 @@ export class Body {
     go('x', t.x, move, brake); go('y', t.y, move, brake); go('w', t.w, move, brake);
     go('rot', t.rot + clamp(this.v.x * .014, -24, 24) * tilt, k * .8, d * .8);
     go('flip', t.up ? 180 : 0, 190, 21); go('bump', 0, 260, 15);
-    if (this.wipe && now > this.wipe) { this.wipe = 0; paintFace(this.face, this.card = null, false); }
+    if (this.wipe && now > this.wipe) { this.wipe = 0; this.card = null; wipeFace(this.face); }
   }
 
   /** Nothing to draw: at rest, and drawn there already. */

@@ -1,25 +1,29 @@
-import { rankOf, type Card } from '@pedrito/rules';
+import { rankOf, type Card, type Settings } from '@pedrito/rules';
 
 /** Suits, and what the 7, 8 and 9 do. The last three are in design/mesa/icones: see ICONS.md. */
 export const SYMBOLS = `<symbol id="card-s" viewBox="0 0 100 100"><path d="M50 4C43 22 10 38 10 63c0 13 10 21 21 21 6 0 11-2 15-7-1 9-5 15-12 19h32c-7-4-11-10-12-19 4 5 9 7 15 7 11 0 21-8 21-21C90 38 57 22 50 4z"/></symbol><symbol id="card-h" viewBox="0 0 100 100"><path d="M50 94C38 78 7 58 7 33 7 18 18 8 30 8c9 0 16 5 20 14C54 13 61 8 70 8c12 0 23 10 23 25 0 25-31 45-43 61z"/></symbol><symbol id="card-d" viewBox="0 0 100 100"><path d="M50 3c9 17 20 32 35 47-15 15-26 30-35 47-9-17-20-32-35-47C30 35 41 20 50 3z"/></symbol><symbol id="card-c" viewBox="0 0 100 100"><path d="M50 5a21 21 0 0 0-17 33 22 22 0 1 0 12 37c0 9-4 16-11 21h32c-7-5-11-12-11-21a22 22 0 1 0 12-37A21 21 0 0 0 50 5z"/></symbol><symbol id="card-i7" viewBox="0 0 48 48"><path fill="currentColor" fill-rule="evenodd" d="M14 3h20a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H14a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zM12.5 24C16 17.500 20 15.500 24 15.500S32 17.500 35.500 24C32 30.500 28 32.500 24 32.500S16 30.500 12.500 24zM24 19.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z"/></symbol><symbol id="card-i8" viewBox="0 0 48 48"><path fill="currentColor" fill-rule="evenodd" d="M14.500 2.500a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM18.500 21.500V45H5a3 3 0 0 1-3-3v-6.500a14 14 0 0 1 14-14zM25.500 15H42a4.500 4.500 0 0 1 4.500 4.500v22A4.500 4.500 0 0 1 42 46H25.500a4.500 4.500 0 0 1-4.500-4.500v-22a4.500 4.500 0 0 1 4.500-4.500zM25.500 18.500a1 1 0 0 0-1 1v22a1 1 0 0 0 1 1H42a1 1 0 0 0 1-1v-22a1 1 0 0 0-1-1zM26 30.500C28.500 26.500 31 25 33.750 25S39 26.500 41.500 30.500C39 34.500 36.500 36 33.750 36S28.500 34.500 26 30.500zM33.750 28a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"/></symbol><symbol id="card-i9" viewBox="0 0 48 48"><path fill="currentColor" fill-rule="evenodd" d="M6.500 2.500h12A4.500 4.500 0 0 1 23 7v19a4.500 4.500 0 0 1-4.500 4.500h-12A4.500 4.500 0 0 1 2 26V7a4.500 4.500 0 0 1 4.500-4.500zM29.500 17.500h12A4.500 4.500 0 0 1 46 22v19a4.500 4.500 0 0 1-4.500 4.500h-12A4.500 4.500 0 0 1 25 41V22a4.500 4.500 0 0 1 4.500-4.500zM29.500 21a1 1 0 0 0-1 1v19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V22a1 1 0 0 0-1-1zM26 2.500h4.500a7 7 0 0 1 7 6.500H42l-6.500 6L29 9h4.500a3 3 0 0 0-3-2.500H26zM22 45.500h-4.500a7 7 0 0 1-7-6.500H6l6.500-6 6.500 6h-4.500a3 3 0 0 0 3 2.500H22z"/></symbol>`;
 
-/** Two colours only: a red king is worth 0 and a black one 13. The shapes tell the suits apart. */
+/** Two colours only, like a real pack. The shapes tell the suits apart. */
 const COLOR: Record<string, string> = { s: '#14161c', h: '#dd1530', d: '#dd1530', c: '#14161c' };
 const SUIT: Record<string, string> = { s: 'espadas', h: 'copas', d: 'ouros', c: 'paus' };
 const RANK: Record<string, string> = { A: 'ás', T: '10', J: 'valete', Q: 'dama', K: 'rei' };
-export const cardName = (card: Card): string => (rankOf(card) === 'X' ? 'curinga' : `${RANK[rankOf(card)] ?? rankOf(card)} de ${SUIT[card[1]!]}`);
+export const cardName = (card: Card): string => `${RANK[rankOf(card)] ?? rankOf(card)} de ${SUIT[card[1]!]}`;
 
 const use = (id: string, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#card-${id}"/></svg>`;
 export const powerIcon = (power: string): string => use(`i${power}`);
 
-/** Draws `card` on a face, or wipes it, so that no card stays in the page after it is turned down. */
-export function paintFace(face: HTMLElement, card: Card | null, powers: boolean): void {
-  if (!card) { face.className = 'face'; face.replaceChildren(); return; }
-  const rank = rankOf(card), suit = card[1]!, power = powers && '789'.includes(rank);
-  face.className = `face${rank === 'X' ? ' joker' : rank === 'T' ? ' ten' : power ? ' power' : ''}`;
+/** The rules that a card shows: what it does, or that it is worth 0. */
+export type Marks = Pick<Settings, 'powers' | 'queen'>;
+
+/** So that no card stays in the page after it is turned down. */
+export function wipeFace(face: HTMLElement): void { face.className = 'face'; face.replaceChildren(); }
+
+export function paintFace(face: HTMLElement, card: Card, marks: Marks): void {
+  const rank = rankOf(card), suit = card[1]!, power = marks.powers > 0 && '789'.includes(rank);
+  const zero = marks.queen > 0 && card === 'Qs';
+  face.className = `face${rank === 'T' ? ' ten' : power || zero ? ' power' : ''}`;
   face.style.setProperty('--c', COLOR[suit] ?? '#fff');
-  face.innerHTML = rank === 'X' ? '<b>★</b><em>Curinga</em>'
-    : `<b>${rank === 'T' ? 10 : rank}</b>${use(suit, 'small')}${power ? `<i>${powerIcon(rank)}</i>` : use(suit, 'big')}`;
+  face.innerHTML = `<b>${rank === 'T' ? 10 : rank}</b>${use(suit, 'small')}${power ? `<i>${powerIcon(rank)}</i>` : zero ? '<i>0</i>' : use(suit, 'big')}`;
 }
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
