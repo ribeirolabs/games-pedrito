@@ -9,6 +9,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
     // Time passes when the test says so.
     await page.clock.install();
     await page.goto('/teste.html');
+    await page.getByRole('button', { name: 'Controlo todos' }).click();
     await page.getByRole('button', { name: String(count), exact: true }).click();
     await page.getByRole('button', { name: 'Começar' }).click();
     const fits = async (what: string) => {

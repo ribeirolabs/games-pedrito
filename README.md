@@ -8,7 +8,7 @@ Pronto até aqui: as regras, as salas e a mesa, com animações e som. A tela in
 |---|---|
 | [`packages/rules`](packages/rules) | As regras, sem rede nem tela |
 | [`apps/web/src/room.ts`](apps/web/src/room.ts) | Liga as regras à lib [`@ribeirolabs/multiplayer`](https://github.com/ribeirolabs/multiplayer), que cuida de salas, códigos, reconexão e relógio |
-| [`apps/web/src`](apps/web/src) | As telas. `main.tsx` é o jogo online; `teste.tsx` é a tela em que uma pessoa joga por todos, sem servidor |
+| [`apps/web/src`](apps/web/src) | As telas. `main.tsx` é o jogo online; `teste.tsx` é a tela de teste, sem servidor: contra o computador (`bots.ts`) ou jogando por todos |
 | [`apps/web/src/table`](apps/web/src/table) | A mesa: `scene.ts` leva as cartas ao lugar conforme o que o servidor conta, `layout.ts` mede a tela, `feel.ts` tem as molas e os efeitos, `sound.ts` gera os sons e a música, sem arquivos |
 | [`design/mesa`](design/mesa) | O protótipo da mesa, jogável contra o computador. Os desenhos das cartas especiais seguem [`ICONS.md`](ICONS.md) |
 | [`apps/web/server`](apps/web/server) | O Worker da Cloudflare |

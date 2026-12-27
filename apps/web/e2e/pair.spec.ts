@@ -5,6 +5,7 @@ for (const [when, whose] of [['out of turn', 'others'], ['in your own turn, afte
   await page.clock.install();
   await page.goto('/teste.html');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Controlo todos').click();
   await button('5').click();
   // Deals until someone other than the first player holds a pair.
   for (let i = 0; ; i++) {

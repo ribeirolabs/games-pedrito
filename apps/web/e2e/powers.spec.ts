@@ -32,6 +32,7 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
   await page.setViewportSize({ width: 360, height: 640 });
   await page.clock.install();
   await page.goto('/teste.html');
+  await page.getByRole('button', { name: 'Controlo todos' }).click();
   await page.getByRole('button', { name: '5', exact: true }).click();
   await start(page);
   const mine = page.locator('.card[aria-label^="Sua carta"]'), theirs = page.locator('.card[aria-label*=", carta "]'), up = page.locator('.card[aria-label*="arta "][data-face=up]:not([aria-label^="Carta comprada"])');
