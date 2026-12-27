@@ -63,7 +63,11 @@ export class Player {
     await this.page.getByRole('button', { name: 'Entrar na sala' }).click();
   }
   async set(label: string, value: string): Promise<void> {
+    // On a phone the rules open over the room.
+    const open = this.page.locator('button.rules'), narrow = await open.count() > 0;
+    if (narrow) await open.click();
     await setRule(this.page, label, value);
+    if (narrow) await this.button('Pronto').click();
   }
   /** At the start of a round: chooses which two cards to see. */
   async look(slots: readonly number[] = [0, 3]): Promise<void> {
@@ -91,8 +95,16 @@ export class Player {
 /** One of the lobby's rules. */
 export async function setRule(page: Page, label: string, value: string): Promise<void> {
   const row = page.locator('.settings dl > div').filter({ hasText: label }), now = () => row.locator('output').innerText();
+  // Behind one of the tabs.
+  for (const tab of await page.getByRole('tab').all()) { if (await row.isVisible()) break; await tab.click(); }
+  const yesNo = row.getByRole('switch');
+  if (await yesNo.count()) {
+    if ((await now()) !== value) await yesNo.click();
+    expect(await now()).toBe(value);
+    return;
+  }
   for (let i = 0; i < 40 && (await now()) !== value; i++) {
-    await row.getByRole('button', { name: value === 'Não' || parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
+    await row.getByRole('button', { name: parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
   }
   expect(await now()).toBe(value);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Sheet } from './screens.tsx';
 import { SYMBOLS } from './table/art.ts';
 import { Scene, type SceneProps } from './table/scene.ts';
 import { audioOn, playMusic, setAudio, type Channel } from './table/sound.ts';
@@ -9,6 +10,8 @@ export interface TableProps extends SceneProps {
   after?: ReactNode;
   /** Inside the menu, above the sound. */
   menu: ReactNode;
+  /** Inside the menu, below the sound: what is needed less often, and the way out. */
+  more?: ReactNode;
   /** Something is wrong. */
   alert?: ReactNode;
 }
@@ -16,7 +19,7 @@ export interface TableProps extends SceneProps {
 const CHANNELS: readonly (readonly [Channel, string])[] = [['sound', 'Efeitos'], ['music', 'Música']];
 
 /** The table itself is drawn by `Scene`, outside React. Around it: the menu, the alerts and what comes after the match. */
-export function Table({ view, names, offset, send, note, after, menu, alert }: TableProps) {
+export function Table({ view, names, offset, send, note, after, menu, more, alert }: TableProps) {
   const root = useRef<HTMLDivElement>(null), scene = useRef<Scene | null>(null);
   const [open, setOpen] = useState(false);
   const [audio, setOn] = useState(() => ({ sound: audioOn('sound'), music: audioOn('music') }));
@@ -29,13 +32,6 @@ export function Table({ view, names, offset, send, note, after, menu, alert }: T
     return () => { stop(); made.destroy(); scene.current = null; };
   }, []);
   useEffect(() => { scene.current?.update(latest.current); });
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    addEventListener('keydown', close);
-    return () => removeEventListener('keydown', close);
-  }, [open]);
-
   return (
     <main className="game">
       <svg className="symbols" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SYMBOLS }} />
@@ -44,18 +40,16 @@ export function Table({ view, names, offset, send, note, after, menu, alert }: T
       {alert && <div className="alerts">{alert}</div>}
       {view.phase === 'finished' && after && <div className="after">{after}</div>}
       {open && (
-        <div className="sheet" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Menu">
-            {menu}
-            <h2>Som</h2>
-            <div className="switches">
-              {CHANNELS.map(([channel, label]) => (
-                <button key={channel} type="button" aria-pressed={audio[channel]} onClick={() => { setAudio(channel, !audio[channel]); setOn({ ...audio, [channel]: !audio[channel] }); }}>{label}: {audio[channel] ? 'sim' : 'não'}</button>
-              ))}
-            </div>
-            <button type="button" className="main" autoFocus onClick={() => setOpen(false)}>Voltar ao jogo</button>
+        <Sheet label="Menu" close="Voltar ao jogo" onClose={() => setOpen(false)}>
+          {menu}
+          <h3>Som</h3>
+          <div className="switches">
+            {CHANNELS.map(([channel, label]) => (
+              <button key={channel} type="button" role="switch" className="switch" aria-checked={audio[channel]} onClick={() => { setAudio(channel, !audio[channel]); setOn({ ...audio, [channel]: !audio[channel] }); }}><span>{label}</span><i aria-hidden="true" /></button>
+            ))}
           </div>
-        </div>
+          {more}
+        </Sheet>
       )}
     </main>
   );

@@ -8,8 +8,10 @@ Origem: ícones das cartas especiais (7, 8 e 9), pedidos pelo usuário. O peso e
 - Cantos das cartas: 4.5 a 5. Vãos e recortes: 2.5 no mínimo. Recortes por `evenodd`, sem máscaras.
 - Olho = ver. Setas curvas com ponta triangular = trocar. Pessoa = cabeça de raio 8 e ombro cortado antes da carta.
 
+- Avisos de saída (porta, janelas, ampulheta, carta com x): mesmas regras. Ficam em `NOTICES`, em `apps/web/src/screens.tsx`.
+
 ## Tamanhos
-- Na face da carta, em branco sobre um quadrado da cor do naipe: de 14 px (adversário no celular) a 45 px. No anúncio: 64 px. Um desenho só para todos, porque são poucas formas e cheias.
+- Na face da carta, em branco sobre um quadrado da cor do naipe: de 14 px (adversário no celular) a 45 px. No anúncio: 64 px. Nos avisos de saída: 104 px, em preto ou vermelho sobre uma carta branca. Um desenho só para todos, porque são poucas formas e cheias.
 
 ## Vizinhos
 `design/mesa/icones/ver-minha.svg`, `ver-de-outro.svg`, `trocar.svg`. O `index.html` tem as mesmas formas como `<symbol>` `i7`, `i8` e `i9`.

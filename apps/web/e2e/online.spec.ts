@@ -7,7 +7,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
   await host.set('Tempo para decorar', '3s');
   await host.set('Espera do descarte rápido', '1s');
   await host.set('Limite de pontos', '40 pts');
-  await expect(players[1]!.page.locator('.settings')).toContainText('40 pts');
+  await expect(players[1]!.page.locator('.rules')).toContainText('até 40 pontos');
   await expect(players[1]!.button('Começar')).toHaveCount(0);
   await host.button('Começar').click();
 
@@ -130,6 +130,7 @@ test('reloading, a second tab, being offline and being removed', async ({ browse
 
   await ana.button('Menu').click();
   await ana.page.locator('.people li', { hasText: 'Beto' }).getByRole('button', { name: 'Tirar' }).click();
+  await ana.button('Tirar Beto').click();
   await expect(beto.page.getByText('O anfitrião tirou você da sala.')).toBeVisible();
   await expect(ana.page.locator('.plate')).toHaveCount(2);
   for (const p of [ana, beto, cida]) expect(p.leaks).toEqual([]);

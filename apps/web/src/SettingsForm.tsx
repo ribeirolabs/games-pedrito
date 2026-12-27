@@ -13,23 +13,38 @@ const GROUPS: readonly (readonly [string, readonly (keyof Settings)[]])[] = [
 const MISSING = Object.keys(DEFAULT_SETTINGS).filter((key) => !GROUPS.some(([, keys]) => (keys as string[]).includes(key)));
 if (MISSING.length) throw new Error(`Settings in no group: ${MISSING}`);
 
-/** The options come from the rules. Without `onChange` it only shows them. */
+/** The rules that say most about a game, in one line. */
+export const summary = (s: Settings): string => [
+  s.seen === 1 ? '1 carta vista' : `${s.seen} cartas vistas`, s.decks === 1 ? '1 baralho' : `${s.decks} baralhos`,
+  s.jokers && 'com curingas', !s.queen && 'dama de espadas vale 12', !s.powers && 'sem especiais', `até ${s.pointLimit} pontos`,
+].filter(Boolean).join(', ');
+
+/** The options come from the rules. Without `onChange` it only shows them. A dot marks what is not as usual. */
 export function SettingsForm({ value, onChange }: { value: Settings; onChange?: (next: Settings) => void }) {
+  const [tab, setTab] = useState(GROUPS[0]![0]);
+  const isOwn = (key: keyof Settings) => value[key] !== DEFAULT_SETTINGS[key];
   return (
-    <div className="settings">{GROUPS.map(([title, keys]) => <section key={title}><h3>{title}</h3><dl>
-      {keys.map((key) => {
-        const [label, unit] = SETTING_LABELS[key], { min, max, step } = SETTINGS_RANGE[key], n = value[key];
-        const button = (by: number, sign: string, word: string) => onChange && (
-          <button type="button" aria-label={`${label}: ${word}`} disabled={n + by < min || n + by > max} onClick={() => onChange({ ...value, [key]: n + by })}>{sign}</button>
-        );
-        return (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd>{button(-step, '−', 'menos')}<output>{YES_NO.has(key) ? (n ? 'Sim' : 'Não') : `${n}${unit}`}</output>{button(step, '+', 'mais')}</dd>
-          </div>
-        );
-      })}
-    </dl></section>)}</div>
+    <div className="settings">
+      <div className="tabs" role="tablist">{GROUPS.map(([title, keys]) => <button key={title} type="button" role="tab" aria-selected={title === tab} className={keys.some(isOwn) ? 'own' : undefined} onClick={() => setTab(title)}>{title}</button>)}</div>
+      {GROUPS.map(([title, keys]) => (
+        <dl key={title} hidden={title !== tab}>
+          {keys.map((key) => {
+            const [label, unit] = SETTING_LABELS[key], { min, max, step } = SETTINGS_RANGE[key], n = value[key];
+            const set = (to: number) => onChange?.({ ...value, [key]: to });
+            const button = (by: number, sign: string, word: string) => onChange && <button type="button" aria-label={`${label}: ${word}`} disabled={n + by < min || n + by > max} onClick={() => set(n + by)}>{sign}</button>;
+            return (
+              <div key={key} className={isOwn(key) ? 'own' : undefined}>
+                <dt>{label}</dt>
+                <dd>{YES_NO.has(key) && onChange
+                  ? <button type="button" role="switch" className="switch" aria-checked={n === 1} aria-label={label} onClick={() => set(1 - n)}><output>{n ? 'Sim' : 'Não'}</output><i aria-hidden="true" /></button>
+                  : <>{button(-step, '−', 'menos')}<output>{YES_NO.has(key) ? (n ? 'Sim' : 'Não') : `${n}${unit}`}</output>{button(step, '+', 'mais')}</>}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      ))}
+      {onChange && GROUPS.some(([, keys]) => keys.some(isOwn)) && <button type="button" className="quiet" onClick={() => onChange(DEFAULT_SETTINGS)}>Voltar às regras de sempre</button>}
+    </div>
   );
 }
 
