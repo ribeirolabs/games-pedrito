@@ -47,11 +47,15 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
     await (rank === '7' ? mine : theirs).nth(1).click();
     // The page only follows the turn once the card is down again.
     await expect(up).toHaveCount(1);
+    // An eye instead of the points of whoever looks, and the same blue round the card.
+    await expect(page.locator('.plate.looking')).toHaveText('Você');
+    await expect(page.locator('.card.watched')).toHaveCount(1);
     await page.clock.runFor(900);
     expect(await misfits(page)).toEqual([]);
     await page.screenshot({ path: `test-results/especial-${rank}-vendo.png` });
     await page.clock.runFor(5_100);
     await expect(up).toHaveCount(0);
+    await expect(page.locator('.looking, .watched, .eye')).toHaveCount(0);
   }
 
   await until(page, '9');

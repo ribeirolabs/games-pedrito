@@ -74,6 +74,10 @@
 .plate.off > div { filter: grayscale(1) brightness(.72); }
 .plate.caller { padding: 3px; background: #ff2b40; box-shadow: 0 0 18px 4px #ff2b40aa; }
 .plate.caller em { background: var(--red); }
+.plate.looking { padding: 3px; background: #22b8ff; box-shadow: 0 0 0 1px #7fe9ff, 0 0 18px 5px #22b8ffb0; }
+.plate.looking.on { background: conic-gradient(#7fe9ff calc(var(--p, 1) * 1turn), #0b4a70 0); }
+.plate.looking b { background: linear-gradient(#35b6f2, #0b6fa8); }
+.plate b svg { width: calc(var(--h) * .82); }
 .plate.wins { padding: 3px; background: #ffc64a; box-shadow: 0 0 22px 6px #ffc64ab0; }
 
 .table .said { position: absolute; z-index: 30; left: 52px; right: 52px; top: calc(env(safe-area-inset-top) + 7px); min-height: 32px; display: grid; place-items: center; pointer-events: none; }
@@ -123,14 +127,7 @@
 .big ~ .after { bottom: calc(env(safe-area-inset-bottom) + 14px); }
 .table.big .pop { font-size: 44px; }
 
-/* Someone else is looking at a card. */
+/* Someone is looking at this card. */
 .card.watched .glow { opacity: 1; box-shadow: 0 0 0 7px #7fe9ff, 0 0 34px 14px #22b8ff; }
-.watches { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
-.watches div > * { position: absolute; left: 0; top: 0; }
-.watches i { height: 4px; margin-top: -2px; border-radius: 4px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, #7fe9ff 0 9px, #0000 9px 17px) 0 / 17px; filter: drop-shadow(0 0 5px #22b8ff); animation: watch .45s linear infinite; }
-.watches svg { filter: drop-shadow(0 2px 3px #000a); }
-.watches b { padding: 5px 9px; border-radius: 99px; background: #0b6fa8; box-shadow: 0 0 0 2px #7fe9ff, 0 4px 9px #000a; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; }
-.watches .yours b { background: var(--red); box-shadow: 0 0 0 2px #fff, 0 4px 9px #000a; font-size: 15px; }
-.table.big .watches b { font-size: 17px; }
-@keyframes watch { to { background-position-x: 17px; } }
-@media (prefers-reduced-motion: reduce) { .watches i { animation: none; } }
+.card .eye { display: grid; place-items: center; }
+.card .eye svg { width: 88px; filter: drop-shadow(0 3px 4px #000b); }
