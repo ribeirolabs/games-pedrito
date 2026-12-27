@@ -104,17 +104,13 @@ function layout() {
   const full = !!G && [1, n].some((p) => (G.hands[p]?.length ?? 0) > 6), area = handY - promptH - top - ph * .5, pileH = Math.min(mw * 1.4 * 1.2, area * .5);
   const side = rows.length > 1, rowH0 = side ? area * (big ? .4 : .47) : wide ? area - 8 : Math.max(area - pileH - 26, area * .5);
   const ow = Math.min((side && !big ? Math.min((W - 8) / 3, 112) : (W - 16) / Math.max(per, wide ? 4 : 2.6)) / 4 - 3, (rowH0 - ph - 9) / 2 / 1.4 - 1, mw * .8), sw = 4 * ow + 9, rowH = side ? Math.min(rowH0, (ph + 2.95 * ow + 12) * (big ? 1.2 : 1.12)) : rowH0;
-  const seats = []; rows.forEach((k, r) => { for (let i = 0; i < k; i++) { const edge = sw / 2 + (big ? 26 : 5); seats.push({ x: k === 1 ? W / 2 : side && r === 1 || k === 2 && side ? (i ? W - edge : edge) : k === 3 && !wide ? [edge, W / 2, W - edge][i] : (i + .5) * W / k, y: top + r * rowH + (wide && k > 2 ? (Math.abs(i - (k - 1) / 2) / ((k - 1) / 2)) ** 2 * Math.max(0, rowH0 - ph - 2.8 * ow - 20) * .8 : 0), w: ow }); } });
+  const seats = []; rows.forEach((k, r) => { for (let i = 0; i < k; i++) { const edge = sw / 2 + (big ? 26 : 5); seats.push({ x: k === 1 ? W / 2 : side && r === 1 || k === 2 && side ? (i ? W - edge : edge) : k === 3 && !wide ? [edge, W / 2, W - edge][i] : (i + .5) * W / k, y: top + r * rowH + (wide ? Math.max(0, rowH0 - ph - 2.8 * ow - 20) * .3 : 0), w: ow }); } });
   // volta à mesa no sentido do relógio, a partir da esquerda
   const order = n === 5 && side ? [3, 0, 1, 2, 4] : n === 4 && side ? [2, 0, 1, 3] : seats.map((_, i) => i);
   const topSeats = top + (side ? rowH : 0) + ph + 2 * ow * 1.4 + 8, dw0 = Math.min(mw * 1.12, (W - 2 * (sw * (big || full ? 1 : .78) + 8)) / 1.76), pc = side ? Math.min(topSeats + dw0 * (big ? .35 : .9), handY - promptH - dw0 * .72 - 4) : (topSeats + handY - promptH) / 2 + 4, dw = side ? dw0 : Math.min(mw * 1.14, (handY - promptH - topSeats) / 1.4 - 8);
   L = { many: full, st, sb, top, btn, ph, foot, me, seats: order.map((i) => seats[i]), pile: { x: W / 2 - dw * .53, y: pc + dw * .1, w: dw * .72 }, disc: { x: W / 2 + dw * .39, y: pc, w: dw }, prompt: handY - promptH / 2 - 1, big, wide, handH };
   if (wide) { const w = mw * 1.3, cx = W / 2 - mw * 2.4, y = handY + handH / 2; Object.assign(L, { pile: { x: cx - w * .53, y: y + w * .1, w: w * .72 }, disc: { x: cx + w * .39, y, w } }); }
-  // o tampo
-  const tx = big ? 14 : 5, ty = top - ph * .2, tb = foot - ph / 2 + 2, rail = big ? 24 : 11, rad = wide ? (tb - ty) * .46 : Math.min(W * .24, 150), T = $('table').style, F = $('felt').style;
-  T.cssText = `left:${tx}px;top:${ty}px;width:${W - 2 * tx}px;height:${tb - ty}px;border-radius:${rad}px`; F.inset = `${rail}px`; F.borderRadius = `${rad - rail}px`; $('logo').style.top = `${((wide ? handY - promptH * 1.7 : pc) - ty) / (tb - ty) * 100}%`;
-  const rim = $('rim'); rim.style.cssText = `left:${tx}px;top:${ty}px`; rim.setAttribute('width', W - 2 * tx); rim.setAttribute('height', tb - ty);
-  for (const r of rim.children) { const o = rail - 4; for (const [k, v] of Object.entries({ x: o, y: o, width: W - 2 * tx - 2 * o, height: tb - ty - 2 * o, rx: rad - o })) r.setAttribute(k, v); }
+  $('logo').style.top = `${wide ? handY - promptH * 1.7 : pc}px`;
   $('act').style.cssText = `left:12px;right:12px;bottom:${sb + (big ? 14 : 9)}px`; if (G) arrange();
 }
 let SB = 0;
@@ -157,7 +153,7 @@ function plates(z) {
   const box = $('plates'); while (box.children.length > G.hands.length) box.lastChild.remove(); while (box.children.length < G.hands.length) { const e = document.createElement('div'); e.className = 'plate'; e.innerHTML = '<div><span></span><b></b></div>'; box.append(e); }
   G.hands.forEach((_, p) => {
     const e = box.children[p], s = z?.[p] ?? (p ? L.seats[p - 1] : { x: L.me.x - 2 * (L.me.w * 1.075) + (L.big ? 70 : 43), y: L.prompt }), h = L.ph, note = G.phase === 'reveal' ? (G.caller === p ? 'Pedrito!' : '') : G.note[p];
-    // a sua plaquinha fica no trilho de baixo, fora do caminho da mão
+    // a sua plaquinha fica embaixo, fora do caminho da mão
     const mine = !p && !z, away = !p && G.focus, pw = L.big ? 176 : Math.min(118, W / 3 - 5), x = mine || away ? L.me.x : clamp(s.x, pw / 2 + 3, W - pw / 2 - 3), y = away ? H + 200 : mine ? L.foot - h / 2 : s.y;
     e.style.cssText = `--h:${h}px;--w:${pw}px;transform:translate(${x}px,${y}px);transition:transform .4s cubic-bezier(.2,1.2,.3,1)`;
     e.className = `plate${G.phase === 'turn' && G.turn === p ? ' on' : ''}${note && G.phase !== 'reveal' ? ' off' : ''}${G.sums ? ' sum' : ''}${G.phase === 'reveal' && G.caller === p ? ' call' : ''}${G.low?.includes(p) ? ' low' : ''}`;

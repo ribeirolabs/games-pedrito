@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Mesa do Pedrito</title>
 <meta name="claude:search" content="Protótipo jogável de uma mesa de cartas de memória, no estilo dos aplicativos de pôquer. A pessoa joga contra o computador: compra, troca, descarta na corrida e chama Pedrito. Mesa de feltro iluminada, cartas em 3D, som e música. Parecido com Cabo e Cambio.">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#06372f">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
 <link rel="stylesheet" href="mesa.css">
@@ -18,10 +18,8 @@
   <symbol id="c" viewBox="0 0 100 100"><path d="M50 5a21 21 0 0 0-17 33 22 22 0 1 0 12 37c0 9-4 16-11 21h32c-7-5-11-12-11-21a22 22 0 1 0 12-37A21 21 0 0 0 50 5z"/></symbol>
 </defs></svg>
 <main id="game">
-  <div id="room"></div>
   <div id="world">
-    <div id="table"><div id="felt"><span id="logo">Pedrito</span></div></div>
-    <svg id="rim" aria-hidden="true"><rect/><rect/></svg>
+    <div id="felt"><span id="logo">Pedrito</span><i class="gold"></i></div>
     <div id="stack" class="stack" role="button" aria-label="Monte"><i></i><i></i><i></i><i></i><div class="back"></div><b></b></div>
     <div id="dark"></div>
     <div id="ring"></div>
