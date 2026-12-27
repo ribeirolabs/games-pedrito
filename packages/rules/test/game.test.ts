@@ -176,30 +176,35 @@ describe('the quick discard', () => {
     expect(h.game.current).toBe(1);
   });
 
-  test('only the first counts, and whoever is later pays nothing and shows nothing', () => {
-    const h = seven(), discard = h.game.discardId;
-    h.say(2, { type: 'snap', slots: [0], discard });
-    const stored = h.stored;
-    expect(h.say(1, { type: 'snap', slots: [0], discard })).toBe('late');
-    expect(h.say(1, { type: 'snap', slots: [3], discard })).toBe('late');
+  test('everyone gets one in, also when what they sent was for the card below', () => {
+    const h = table({ hands: ['3s 9s 9h 9d', '3h 5h 6h 8h', '3d 5d 6d 8d', '3c 5c 6c 8c'], top: 'Qs', next: 'Ah' }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'swap', slot: 0 });
+    const discard = h.game.discardId, until = h.game.window!.until;
+    expect(h.say(1, { type: 'snap', slots: [0], discard })).toBe('done');
+    h.pass(1);
+    expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('done');
+    expect(h.say(3, { type: 'snap', slots: [0] })).toBe('done');
+    for (const p of [1, 2, 3]) expect(h.slots(p)[0]).toBeNull();
+    expect(h.game.discard.slice(-4)).toEqual(['3s', '3h', '3d', '3c']);
+    // It gives nobody more time.
+    expect(h.game.window!.until).toBe(until);
+  });
+
+  test('one each: a second try pays nothing and shows nothing', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '7h 7d 9h Th', '7c 2c 3c 4c'], top: '7s' });
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    expect([0, 1, 2].map((p) => h.view(p).snapOpen)).toEqual([true, false, true]);
+    const { stored } = h;
+    for (const slot of [1, 2]) expect(h.say(1, { type: 'snap', slots: [slot] })).toBe('late');
     expect(h.stored).toBe(stored);
   });
 
-  test('one for each discard: Ana discards a 3, Beto matches it, and Luis is too late with his', () => {
-    const h = table({ hands: ['3s 9s 9h 9d', '3h 5h 6h 8h', '3d 5d 6d 8d'], top: 'Qs', next: 'Ah' }).pass(3);
-    h.say(0, { type: 'draw' });
-    h.say(0, { type: 'swap', slot: 0 });
-    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
-    // Neither on Ana's 3 nor on Beto's.
-    for (const discard of [h.game.discardId - 1, h.game.discardId]) expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('late');
-    expect(h.slots(2)).toEqual(['3d', '5d', '6d', '8d']);
-  });
-
-  test('the matching card does not start another one', () => {
-    const h = seven();
-    h.say(2, { type: 'snap', slots: [0] });
-    expect(h.view(1).snapOpen).toBe(false);
-    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('late');
+  test('a card for an earlier discard is too late', () => {
+    const h = seven(), discard = h.game.discardId;
+    h.pass(3).say(1, { type: 'draw' });
+    h.say(1, { type: 'discard' });
+    expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('late');
   });
 
   test('a wrong one is shown to all for a moment, goes back and costs a card', () => {
@@ -226,7 +231,7 @@ describe('the quick discard', () => {
   test('a penalty card goes into the first empty place', () => {
     const h = seven();
     h.say(1, { type: 'snap', slots: [0] });
-    h.say(1, { type: 'draw' });
+    h.pass(3).say(1, { type: 'draw' });
     h.say(1, { type: 'discard' });
     h.say(1, { type: 'snap', slots: [3] });
     expect(h.slots(1)).toEqual(['Jh', '8h', '9h', 'Th']);
@@ -240,13 +245,15 @@ describe('the quick discard', () => {
     }
   });
 
-  test('the next player has to wait, unless someone matched it', () => {
+  test('the next player has to wait, also after someone matched it', () => {
     const h = seven();
     expect(h.say(1, { type: 'draw' })).toBe('wait');
     expect(h.say(1, { type: 'take', slot: 0 })).toBe('wait');
     h.pass(2.9);
     expect(h.say(1, { type: 'draw' })).toBe('wait');
     h.say(2, { type: 'snap', slots: [0] });
+    expect(h.say(1, { type: 'draw' })).toBe('wait');
+    h.pass(0.1);
     expect(h.say(1, { type: 'draw' })).toBe('done');
   });
 
@@ -283,7 +290,7 @@ describe('the quick discard', () => {
     expect(h.slots(1)).toEqual([null, null, '9h', 'Th']);
     expect(h.game.discard).toEqual(['7s', '7h', '7d']);
     expect(h.game.moves).toEqual([{ type: 'snapped', player: 1, slots: [0, 1], cards: ['7h', '7d'] }]);
-    expect(h.view(0).snapOpen).toBe(false);
+    expect(h.view(1).snapOpen).toBe(false);
   });
 
   test('two at once with one wrong: both are shown, both go back, one penalty', () => {
@@ -384,7 +391,7 @@ describe('a pair', () => {
     const h = table({ ...setup, top: '7s' });
     expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('done');
     expect(h.game.moves[0]!.type).toBe('snapped');
-    expect(h.view(0).snapOpen).toBe(false);
+    expect([0, 1].map((p) => h.view(p).snapOpen)).toEqual([true, false]);
   });
 
   test('goes in your own turn too, before and after drawing, and does not use it up', () => {
@@ -521,6 +528,7 @@ describe('a discarded 7, 8 or 9', () => {
     expect(h.view(1)).toMatchObject({ snapOpen: true, turn: { player: 1, from: h.now + 3000, looking: false } });
     expect(h.say(1, { type: 'draw' })).toBe('wait');
     expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    h.pass(3);
     expect(h.say(1, { type: 'draw' })).toBe('done');
     expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('done');
   });
@@ -605,6 +613,8 @@ describe('Pedrito', () => {
     const h = table({ ...three, top: '7s', next: '' });
     expect(h.say(0, { type: 'pedrito' })).toBe('wait');
     expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.say(0, { type: 'pedrito' })).toBe('wait');
+    h.pass(3);
     expect(h.say(0, { type: 'pedrito' })).toBe('done');
     expect(h.game.result!.players[2]?.sum).toBe(9);
   });
@@ -618,7 +628,7 @@ describe('Pedrito', () => {
   test('the penalty is a setting', () => {
     const h = table({ hands: ['9s', '2h'], top: 'Qs', next: 'Ah' }, { callPenalty: 25 }).pass(3);
     h.say(0, { type: 'pedrito' });
-    expect(h.game.result!.players).toEqual([{ sum: 9, points: 34 }, { sum: 2, points: 2 }]);
+    expect(h.game.result!.players).toEqual([{ sum: 9, points: 34 }, { sum: 2, points: 0 }]);
   });
 });
 

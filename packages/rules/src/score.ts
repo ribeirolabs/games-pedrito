@@ -15,12 +15,12 @@ export interface RoundResult {
   players: ({ sum: number; points: number } | null)[];
 }
 
-/** A caller is right when nobody has less. */
+/** A caller is right when nobody has less. Whoever has the least scores 0, whether they called or not. */
 export function scoreRound({ hands, caller, settings }: RoundInput): RoundResult {
   const sums = hands.map((hand) => hand && hand.reduce((sum, card) => sum + pointsOf(card, settings), 0));
   const best = Math.min(...sums.filter((sum) => sum !== null));
   const callerRight = sums[caller] === best;
-  const points = (sum: number, i: number) => (i !== caller ? sum : callerRight ? 0 : sum + settings.callPenalty);
+  const points = (sum: number, i: number) => (sum === best ? 0 : i === caller ? sum + settings.callPenalty : sum);
   return { caller, callerRight, players: sums.map((sum, i) => (sum === null ? null : { sum, points: points(sum, i) })) };
 }
 

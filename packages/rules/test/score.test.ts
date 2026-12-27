@@ -35,8 +35,12 @@ test('the quick discard goes by rank, not by points', () => {
 
 describe('a round', () => {
   test('a caller with the least scores 0, the others their own', () => expect(points(['As 2s', '5h', 'Ks'], 0)).toEqual([0, 5, 10]));
-  test('level is right too', () => expect(points(['5s', '5h'], 0)).toEqual([0, 5]));
-  test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'As'], 0)).toEqual([16, 5, 1]));
+  test('level is right too, and both score 0', () => expect(points(['5s', '5h', '9h'], 0)).toEqual([0, 0, 9]));
+  test('whoever has the least scores 0 when someone else called and was wrong', () => {
+    expect(points(['3s 4c', 'Ks 7h 7d', 'Ah Ac'], 0)).toEqual([17, 24, 0]);
+    expect(points(['3s 4c', 'As Ad', 'Ah Ac'], 0)).toEqual([17, 0, 0]);
+  });
+  test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'As'], 0)).toEqual([16, 5, 0]));
 });
 
 test('the lowest total wins, together when level', () => {
