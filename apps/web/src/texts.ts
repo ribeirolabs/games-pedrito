@@ -49,6 +49,10 @@ export function movesText(moves: readonly Move[], nameOf: (player: number) => st
 
 export const SETTING_LABELS = {
   memorize: ['Tempo para decorar', 's'],
+  seen: ['Cartas vistas no início', ''],
+  decks: ['Baralhos', ''],
+  jokers: ['Curingas', ''],
+  queen: ['Dama de espadas vale 0', ''],
   turn: ['Tempo por jogada', 's'],
   snap: ['Espera do descarte rápido', 's'],
   expose: ['Carta errada à mostra', 's'],

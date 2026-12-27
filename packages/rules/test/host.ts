@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import {
-  createGame, DECK, DEFAULT_SETTINGS, readAction, restoreGame, step, viewFor, wakeAt,
+  createGame, deckFor, DEFAULT_SETTINGS, readAction, restoreGame, step, viewFor, wakeAt,
   type Action, type Card, type Game, type GameEvent, type GameView, type RandomInt, type Refusal, type Settings,
 } from '../src/index.ts';
 
@@ -62,7 +62,7 @@ export class Host {
   check(): void {
     const g = this.game;
     const all = [...g.pile, ...g.discard, ...g.players.flatMap((p) => p.slots.filter((c) => c !== null)), ...(g.drawn ? [g.drawn] : [])];
-    expect([...all].sort()).toEqual([...DECK].sort());
+    expect([...all].sort()).toEqual(deckFor(g.settings).sort());
     for (let i = 0; i < g.players.length; i++) this.checkView(g, i);
   }
 
@@ -73,7 +73,7 @@ export class Host {
     const known = new Set<string>(g.discard.slice(-1));
     if (g.drawn && g.current === you) known.add(g.drawn);
     g.players.forEach((p, i) => p.slots.forEach((c, slot) => {
-      if (c && (open || (g.phase === 'memorize' && i === you) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now)
+      if (c && (open || (g.phase === 'memorize' && i === you && slot >= 4 - g.settings.seen) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now)
         || (g.phase === 'turn' && g.peeks.some((e) => e.viewer === you && e.player === i && e.slot === slot && e.until > this.now)))) known.add(c);
     }));
     // Two cards thrown at once are both shown, although only one ends on top.
@@ -82,13 +82,13 @@ export class Host {
     const text = JSON.stringify(viewFor(g, you));
     for (const [word] of text.matchAll(/\b(?:[2-9TJQKA][shdc]|X[12])\b/g)) if (!known.has(word)) throw new Error(`Player ${you} was sent ${word} in ${g.phase}`);
 
-    // Swap around every card they may not see: their message has to stay the same to the letter.
-    const secret = DECK.filter((c) => !known.has(c));
-    const other = new Map<Card, Card>(secret.map((c, i) => [c, secret[(i + 1) % secret.length]!]));
-    const swap = <T extends Card | null>(c: T): T => (c && (other.get(c) as T | undefined)) ?? c;
+    // Put another card in every place they may not see: their message has to stay the same to the letter.
+    const deck = deckFor(g.settings), swap = (c: Card): Card => deck[(deck.indexOf(c) + 1) % deck.length]!;
+    const maySee = (i: number, slot: number) => open || (g.phase === 'memorize' && i === you && slot >= 4 - g.settings.seen)
+      || g.exposed.some((e) => e.player === i && e.slot === slot) || g.peeks.some((e) => e.viewer === you && e.player === i && e.slot === slot);
     const twin: Game = {
-      ...g, pile: g.pile.map(swap), discard: g.discard.map(swap), drawn: swap(g.drawn),
-      players: g.players.map((p) => ({ ...p, slots: p.slots.map(swap) })),
+      ...g, pile: g.pile.map(swap), discard: g.discard.map((c, i, all) => (i === all.length - 1 ? c : swap(c))), drawn: g.drawn && g.current !== you ? swap(g.drawn) : g.drawn,
+      players: g.players.map((p, i) => ({ ...p, slots: p.slots.map((c, slot) => (c && !maySee(i, slot) ? swap(c) : c)) })),
     };
     expect(JSON.stringify(viewFor(twin, you))).toBe(text);
   }
@@ -119,17 +119,18 @@ export class Host {
     const used = new Set([...g.players.flatMap((p) => p.slots), ...g.discard, ...draws]);
     g.drawn = null;
     g.moves = [];
-    g.pile = [...DECK.filter((c) => !used.has(c)), ...draws.reverse()];
+    g.pile = [...deckFor(g.settings).filter((c) => !used.has(c)), ...draws.reverse()];
     this.stored = JSON.stringify(g);
     this.check();
     return this;
   }
 }
 
-/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. A 7, 8 or 9 does nothing unless `powers` is on. */
+/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack with jokers, every card worth its rank, and
+ * a 7, 8 or 9 that does nothing, unless `settings` says otherwise. */
 export function table(setup: { hands: string[]; top: string; next?: string }, settings: Partial<Settings> = {}): Host {
   for (let seed = 1; ; seed++) {
-    const h = new Host(setup.hands.length, { powers: 0, ...settings }, seed);
+    const h = new Host(setup.hands.length, { decks: 1, jokers: 1, queen: 0, powers: 0, ...settings }, seed);
     if (h.game.first !== 0) continue;
     return h.pass(h.game.settings.memorize).arrange(setup);
   }

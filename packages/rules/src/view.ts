@@ -1,7 +1,7 @@
 import type { Card } from './cards.ts';
 import { canDraw, type Game, type Move, type Phase, type Power } from './game.ts';
 import { winnersOf, type RoundResult } from './score.ts';
-import type { Settings } from './settings.ts';
+import { CARDS_EACH, type Settings } from './settings.ts';
 
 /** null: an empty place. 'down': a card you may not see. */
 export type SlotView = Card | 'down' | null;
@@ -71,7 +71,7 @@ export function viewFor(g: Game, you: number): GameView {
 }
 
 function maySee(g: Game, you: number, player: number, slot: number): boolean {
-  if (g.phase === 'memorize') return player === you;
+  if (g.phase === 'memorize') return player === you && slot >= CARDS_EACH - g.settings.seen;
   if (g.phase === 'reveal' || g.phase === 'finished') return true;
   return g.exposed.some((e) => e.player === player && e.slot === slot)
     || g.peeks.some((e) => e.viewer === you && e.player === player && e.slot === slot);

@@ -17,7 +17,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
       await page.screenshot({ path: `test-results/${name}-${count}-${what}.png` });
     };
     await page.clock.runFor(3_000);
-    await expect(page.locator('.card[aria-label^="Sua carta"][data-face=up]')).toHaveCount(4);
+    await expect(page.locator('.card[aria-label^="Sua carta"][data-face=up]')).toHaveCount(2);
     await fits('decorar');
     await page.clock.runFor(9_000);
     await expect(page.locator('.status')).toHaveText('Sua vez!');

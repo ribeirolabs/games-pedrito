@@ -1,14 +1,14 @@
-import { DECK, matches, rankOf, shuffle, type Card, type RandomInt } from './cards.ts';
+import { deckFor, matches, rankOf, shuffle, type Card, type RandomInt } from './cards.ts';
 import { scoreRound, type RoundResult } from './score.ts';
 import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_SECONDS, type Settings } from './settings.ts';
 
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 5;
+const GAME_VERSION = 6;
 
 /**
- * memorize: everyone sees their own cards.
+ * memorize: everyone sees some of their own cards.
  * turn: `current` plays.
  * reveal: all cards up, the round is scored.
  * finished: the match is over.
@@ -394,7 +394,7 @@ function draw(g: Game, env: Env): void {
 // ---- Rounds and turns
 
 function deal(g: Game, env: Env): void {
-  g.pile = shuffle(DECK, env.randomInt);
+  g.pile = shuffle(deckFor(g.settings), env.randomInt);
   for (const p of g.players) Object.assign(p, { slots: p.out ? [] : g.pile.splice(-CARDS_EACH), ready: false });
   Object.assign(g, { phase: 'memorize', round: g.round + 1, discard: [], window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], result: null });
   g.deadline = env.now + g.settings.memorize * SECOND;
@@ -426,7 +426,7 @@ function nextTurn(g: Game, env: Env): void {
 /** Only a call ends a round. */
 function endRound(g: Game, env: Env, caller: number): void {
   const hands = g.players.map((p) => (p.out ? null : p.slots.filter((c) => c !== null)));
-  g.result = scoreRound({ hands, caller, callPenalty: g.settings.callPenalty });
+  g.result = scoreRound({ hands, caller, settings: g.settings });
   g.players.forEach((p, i) => { p.total += g.result!.players[i]?.points ?? 0; });
   Object.assign(g, { phase: 'reveal', window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], deadline: env.now + REVEAL_SECONDS * SECOND });
   g.moves.push({ type: 'revealed' });

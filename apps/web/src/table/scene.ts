@@ -286,7 +286,7 @@ export class Scene {
       b.hold = this.last + 150 + i * (calm ? 15 : 45);
       b.sound = () => S.deal(i);
       this.hands[p]![slot] = b;
-      if (p === v.you) { b.held = true; this.later(150 + players.length * most * (calm ? 15 : 45) + 250 + slot * 90, () => { b.held = false; S.flip(slot); this.arrange(); }); }
+      if (p === v.you && v.players[p]!.slots[slot] !== 'down') { b.held = true; this.later(150 + players.length * most * (calm ? 15 : 45) + 250 + slot * 90, () => { b.held = false; S.flip(slot); this.arrange(); }); }
     }
   }
 

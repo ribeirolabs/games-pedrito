@@ -12,8 +12,14 @@ describe('the start', () => {
     for (const n of [2, 3, 4, 5]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
   });
 
-  test('you see your own four for the time set, then never again', () => {
-    const h = new Host(3, { memorize: 7 });
+  test('you see two of your own, the nearest, and the lobby may choose how many', () => {
+    const h = new Host(2);
+    expect(h.view(0).players[0]!.slots).toEqual(['down', 'down', ...h.slots(0).slice(2)]);
+    for (const seen of [1, 3, 4]) expect(new Host(2, { seen }).view(0).players[0]!.slots.filter((c) => c !== 'down')).toHaveLength(seen);
+  });
+
+  test('you see them for the time set, then never again', () => {
+    const h = new Host(3, { memorize: 7, seen: 4 });
     expect(h.view(1).players[1]!.slots).toEqual(h.slots(1));
     expect(h.view(1).players[0]!.slots).toEqual(['down', 'down', 'down', 'down']);
     expect(h.view(1).discard).toBeNull();

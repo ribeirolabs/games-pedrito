@@ -37,7 +37,7 @@ test('each sees only their own cards, and a late action changes nothing', () => 
   const state = playing(3);
   const { match } = game.view(state, seat('2'), 0);
   expect(match!.you).toBe(1);
-  expect(match!.players.map((p) => p.slots.includes('down'))).toEqual([true, false, true]);
+  expect(match!.players.map((p) => p.slots.filter((c) => c !== 'down').length)).toEqual([0, 2, 0]);
   expect(game.act(state, { type: 'play', action: { type: 'draw', turn: 99 } }, seat('1'), env())).toBe(state);
 });
 

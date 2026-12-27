@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, SETTINGS_RANGE, type Settings } from '@pedrito/rules';
 import { SETTING_LABELS } from './texts.ts';
 
+/** 0 or 1. */
+const YES_NO: ReadonlySet<keyof Settings> = new Set(['jokers', 'queen', 'powers']);
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
 
 /** The options come from the rules. Without `onChange` it only shows them. */
@@ -16,7 +18,7 @@ export function SettingsForm({ value, onChange }: { value: Settings; onChange?: 
         return (
           <div key={key}>
             <dt>{label}</dt>
-            <dd>{button(-step, '−', 'menos')}<output>{key === 'powers' ? (n ? 'Sim' : 'Não') : `${n}${unit}`}</output>{button(step, '+', 'mais')}</dd>
+            <dd>{button(-step, '−', 'menos')}<output>{YES_NO.has(key) ? (n ? 'Sim' : 'Não') : `${n}${unit}`}</output>{button(step, '+', 'mais')}</dd>
           </div>
         );
       })}

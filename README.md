@@ -57,7 +57,7 @@ Aqui um jogador é só um número. A sala avisa quando ele fica ausente, volta o
 
 ## Configurações do lobby
 
-Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): tempo para decorar, por jogada, do descarte rápido da carta errada à mostra e das cartas especiais; cartas especiais ligadas ou não; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
+Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): baralhos, curingas, valor da dama de espadas e cartas vistas no início; tempo para decorar, por jogada, do descarte rápido da carta errada à mostra e das cartas especiais; cartas especiais ligadas ou não; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
 
 ## Decisões que as regras deixavam em aberto
 
@@ -65,7 +65,8 @@ Podem mudar conforme os testes.
 
 - O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, a não ser que alguém já tenha acertado.
 - A carta de um descarte rápido não abre outro.
-- Rei combina com rei, de qualquer cor; curinga, com curinga.
+- São 2 baralhos sem curingas, a dama de espadas vale 0 (as outras, 12) e cada um vê só 2 das suas 4 cartas no início: as de baixo, mais perto do jogador. Tudo isso muda no lobby.
+- Rei combina com rei e dama com dama, de qualquer naipe; curinga, quando há, com curinga.
 - Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas.
 - No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Só o primeiro descarte certo vale para cada carta.
 - Dá para descartar um par (duas cartas suas de mesmo valor) a qualquer momento da rodada, na sua vez ou fora dela, e sem depender da carta do descarte. Não há limite de pares por vez, e o par não gasta a sua jogada. O par vai para baixo da carta do descarte: não abre descarte rápido nem atrapalha um que esteja aberto.

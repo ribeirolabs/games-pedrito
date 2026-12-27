@@ -8,8 +8,11 @@ export type Rank = (typeof RANKS)[number] | 'X';
 /** Rank then suit: 'As', 'Td', '2c'. The jokers are 'X1' and 'X2'. */
 export type Card = `${(typeof RANKS)[number]}${Suit}` | (typeof JOKERS)[number];
 
-/** All 54 cards, in a fixed order. */
-export const DECK: readonly Card[] = [...SUITS.flatMap((s) => RANKS.map((r): Card => `${r}${s}`)), ...JOKERS];
+const PACK: readonly Card[] = SUITS.flatMap((s) => RANKS.map((r): Card => `${r}${s}`));
+
+/** Every card of a match, in a fixed order. With two packs each card is there twice, and nothing tells the two apart. */
+export const deckFor = ({ decks, jokers }: { decks: number; jokers: number }): Card[] =>
+  Array.from({ length: decks }, () => [...PACK, ...(jokers ? JOKERS : [])]).flat();
 
 export const rankOf = (card: Card): Rank => card[0] as Rank;
 export const isRed = (card: Card): boolean => card[1] === 'h' || card[1] === 'd';
@@ -17,7 +20,9 @@ export const isRed = (card: Card): boolean => card[1] === 'h' || card[1] === 'd'
 /** For the quick discard. Only the rank counts, so a red king matches a black one although they score differently. */
 export const matches = (a: Card, b: Card): boolean => rankOf(a) === rankOf(b);
 
-export function pointsOf(card: Card): number {
+/** `queen`: 1 when the queen of spades is worth 0. */
+export function pointsOf(card: Card, { queen }: { queen: number }): number {
+  if (queen && card === 'Qs') return 0;
   const rank = rankOf(card);
   if (rank === 'X') return 0;
   if (rank === 'K') return isRed(card) ? 0 : 13;

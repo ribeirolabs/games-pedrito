@@ -66,7 +66,7 @@ function Home({ onEnter }: { onEnter: (code: string, name: string) => void }) {
   return (
     <main className="page">
       <h1>Pedrito</h1>
-      <p>Decore suas quatro cartas, livre-se dos pontos e chame Pedrito na hora certa. De 2 a {MAX_PLAYERS} jogadores.</p>
+      <p>Decore suas cartas, livre-se dos pontos e chame Pedrito na hora certa. De 2 a {MAX_PLAYERS} jogadores.</p>
       <form onSubmit={enter}>
         <label>Seu apelido<input id="name" value={name} maxLength={12} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
         <label>Código da sala<input id="code" className="code" value={code} maxLength={4} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>

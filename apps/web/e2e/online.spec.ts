@@ -128,7 +128,7 @@ test('a wrong quick discard: shown to all, then hidden, and nothing moves', asyn
   await ana.set('Tempo para decorar', '3s');
   await ana.button('Começar').click();
   await expect.poll(() => beto.view?.phase).toBe('turn');
-  const wrong = beto.known.findIndex((c) => c![0] !== beto.view!.discard!.card[0]);
+  const wrong = beto.known.findIndex((c) => c !== 'down' && c![0] !== beto.view!.discard!.card[0]);
   const place = async () => { const box = (await beto.card(wrong).boundingBox())!; return [box.x, box.y].map(Math.round); };
   await beto.page.waitForTimeout(800); // the cards come to rest
   const before = await place();

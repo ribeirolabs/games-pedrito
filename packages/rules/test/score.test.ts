@@ -1,17 +1,30 @@
 import { describe, expect, test } from 'vitest';
-import { DECK, DEFAULT_SETTINGS, matches, pointsOf, readAction, readSettings, scoreRound, SETTINGS_RANGE, winnersOf, type Card } from '../src/index.ts';
+import { deckFor, DEFAULT_SETTINGS, matches, pointsOf, readAction, readSettings, scoreRound, SETTINGS_RANGE, winnersOf, type Card } from '../src/index.ts';
 
-const round = (hands: string[], caller: number) =>
-  scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, callPenalty: 10 });
+const round = (hands: string[], caller: number, queen = 0) =>
+  scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, settings: { callPenalty: 10, queen } });
 const points = (...args: Parameters<typeof round>) => round(...args).players.map((p) => p?.points);
 
-test('the deck has 54 different cards', () => {
-  expect(new Set(DECK).size).toBe(54);
-  expect(DECK.reduce((sum, c) => sum + pointsOf(c), 0)).toBe(4 * (55 + 11 + 12) + 2 * 13);
+test('one pack or two, with jokers or without', () => {
+  for (const [decks, jokers, size, different] of [[1, 0, 52, 52], [1, 1, 54, 54], [2, 0, 104, 52], [2, 1, 108, 54]] as const) {
+    const deck = deckFor({ decks, jokers });
+    expect([deck.length, new Set(deck).size]).toEqual([size, different]);
+    expect(deck.reduce((sum, c) => sum + pointsOf(c, { queen: 0 }), 0)).toBe(decks * (4 * (55 + 11 + 12) + 2 * 13));
+  }
+  expect(deckFor(DEFAULT_SETTINGS)).toHaveLength(104);
+});
+
+test('the queen of spades is worth 0, or 12 like the others', () => {
+  expect(pointsOf('Qs', { queen: 1 })).toBe(0);
+  expect(pointsOf('Qs', { queen: 0 })).toBe(12);
+  for (const card of ['Qh', 'Qd', 'Qc'] as const) expect(pointsOf(card, { queen: 1 })).toBe(12);
+  expect(matches('Qs', 'Qh')).toBe(true);
+  expect(round(['Qs As', '2h'], 0, 1)).toMatchObject({ callerRight: true, players: [{ sum: 1 }, { sum: 2 }] });
+  expect(DEFAULT_SETTINGS.queen).toBe(1);
 });
 
 test.each([['As', 1], ['2h', 2], ['9c', 9], ['Td', 10], ['Js', 11], ['Qh', 12], ['Ks', 13], ['Kc', 13], ['Kh', 0], ['Kd', 0], ['X1', 0], ['X2', 0]] as const)('%s is worth %i', (card, value) => {
-  expect(pointsOf(card)).toBe(value);
+  expect(pointsOf(card, { queen: 1 })).toBe(value);
 });
 
 test('the quick discard goes by rank, not by points', () => {
