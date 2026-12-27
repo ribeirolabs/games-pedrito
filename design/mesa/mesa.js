@@ -7,6 +7,8 @@ const SUIT = { s: 'espadas', h: 'copas', d: 'ouros', c: 'paus' }, RANKS = 'A2345
 const RN = { A: 'ás', T: '10', J: 'valete', Q: 'dama', K: 'rei', X: 'curinga' };
 /** Lugares fixos da mão, coluna e linha: as 4 primeiras em 2×2 no meio, as extras dos lados. */
 const SPOT = [[1, 0], [2, 0], [1, 1], [2, 1], [3, 0], [3, 1], [0, 0], [0, 1]];
+/** O que fazem as cartas especiais: anúncio, o que dizer com ela na mão e o botão de desistir. */
+const POWER = { 7: ['Veja uma carta sua', 'ver uma carta sua', 'Não quero ver'], 8: ['Veja a carta de alguém', 'ver a carta de alguém', 'Não quero ver'], 9: ['Troque uma carta com alguém', 'trocar uma carta com alguém', 'Não quero trocar'] };
 const rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const points = (c) => (c.r === 'X' ? 0 : c.r === 'K' ? ('hd'.includes(c.s) ? 0 : 13) : RANKS.indexOf(c.r) + 1);
 const cfg = { players: 5 };
@@ -40,7 +42,7 @@ function make(code, at) {
   el.className = 'card'; el.innerHTML = '<div class="sh"></div><div class="glow"></div><div class="f back"></div><div class="f face"></div>';
   const f = el.lastChild; f.style.setProperty('--c', COLOR[s] ?? '#fff');
   if (r === 'X') { f.classList.add('joker'); f.innerHTML = '<i>★</i><em>Curinga</em>'; }
-  else { if (r === 'T') f.classList.add('ten'); f.innerHTML = `<b>${r === 'T' ? 10 : r}</b><svg class="z"><use href="#${s}"/></svg><svg class="a"><use href="#${s}"/></svg>`; }
+  else { if (r === 'T') f.classList.add('ten'); if (POWER[r]) f.classList.add('power'); f.innerHTML = `<b>${r === 'T' ? 10 : r}</b><svg class="z"><use href="#${s}"/></svg>${POWER[r] ? `<div class="sp"><svg><use href="#i${r}"/></svg></div>` : `<svg class="a"><use href="#${s}"/></svg>`}`; }
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(c); });
   el.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && tap(c));
   $('cards').append(el); all.add(c); return c;
@@ -166,7 +168,7 @@ function plates(z) {
 const live = (p) => G.hands[p].filter(Boolean).length;
 const canOwn = () => { const k = G.ask?.kind; return G.phase === 'turn' && !!(!!G.pair || k === 'drawn' || k === 'seven' || k === 'nineA' || G.taking || (G.snapOpen && G.phase === 'turn' && live(0) > 2 && !['eight', 'nineB', 'seen'].includes(k))); };
 const canOther = () => G.ask?.kind === 'eight' || G.ask?.kind === 'nineB';
-const canPair = () => G.phase === 'turn' && !G.focus && live(0) >= 4 && (G.turn !== 0 || (G.snapOpen && (!G.ask || G.ask.kind === 'start')));
+const canPair = () => G.phase === 'turn' && !G.power && !G.focus && live(0) >= 4 && !(G.turn === 0 && G.drawn) && (!G.ask || G.ask.kind === 'start');
 function ui() {
   const k = G.ask?.kind, set = (a, b = '') => { const p = $('prompt'); p.firstChild.textContent = a; p.lastChild.textContent = b; };
   const reveal = G.phase === 'reveal'; $('prompt').style.top = `${reveal ? L.foot - (L.big ? 40 : 26) : G.focus ? L.foot - (L.big ? 72 : 44) : L.prompt}px`; $('prompt').style.paddingRight = G.focus && G.sel.length ? '70px' : '';
@@ -178,11 +180,11 @@ function ui() {
   else if (k === 'start' && G.confirm) set('Chamar Pedrito?', 'A rodada acaba na hora');
   else if (G.taking) set('Pegar o descarte', 'Toque na sua carta que vai sair');
   else if (k === 'start') set('Sua vez!', 'Compre, pegue o descarte ou chame Pedrito');
-  else if (k === 'drawn') set('Trocar ou descartar?', 'Toque numa carta sua para trocar');
-  else if (k === 'seven') set('Seu 7: espiar', 'Toque numa carta sua para ver');
-  else if (k === 'eight') set('Seu 8: espiar', 'Toque na carta de alguém');
-  else if (k === 'nineA') set('Seu 9: trocar', 'Escolha uma carta sua');
-  else if (k === 'nineB') set('Seu 9: trocar', 'Agora, a carta de alguém');
+  else if (k === 'drawn') set('Trocar ou descartar?', POWER[G.drawn?.r] ? `Descarte para ${POWER[G.drawn.r][1]}` : 'Toque numa carta sua para trocar');
+  else if (k === 'seven') set('Veja uma carta sua', 'Toque nela');
+  else if (k === 'eight') set('Veja a carta de alguém', 'Toque nela');
+  else if (k === 'nineA') set('Troque uma carta com alguém', '1º: toque na sua carta');
+  else if (k === 'nineB') set('Trocar com quem?', '2º: toque na carta da outra pessoa');
   else if (k === 'seen') set('Olhe bem!', 'Só você está vendo');
   else if (G.snapNow) set('Descarte rápido!', 'Tem uma igual? Toque nela');
   else set(G.turn === 0 ? 'Sua vez!' : `Vez de ${NAMES[G.turn]}`, '');
@@ -191,8 +193,8 @@ function ui() {
   else if (G.pair) add('Cancelar par', '', () => { G.pair = null; G.sel = []; arrange(); });
   else if (k === 'drawn') add('Descartar a comprada', 'gold', () => answer('discard'));
   else if (k === 'seen') add('Já vi', 'gold', () => answer(null));
-  else if (k === 'nineB') { add('Voltar', '', () => answer('back')); add('Pular', '', () => answer(null)); }
-  else if (['seven', 'eight', 'nineA'].includes(k)) add('Pular', '', () => answer(null));
+  else if (k === 'nineB') { add('Voltar', '', () => answer('back')); add('Não quero trocar', '', () => answer(null)); }
+  else if (['seven', 'eight', 'nineA'].includes(k)) add(k === 'nineA' ? 'Não quero trocar' : 'Não quero ver', '', () => answer(null));
   else if (G.taking) add('Voltar', '', () => { G.taking = false; arrange(); });
   else if (G.confirm && k === 'start') { add('Voltar', '', () => { G.confirm = false; ui(); }); add('Sim, Pedrito!', 'red', () => answer('call')); }
   else if (G.phase === 'turn') { add('Descartar par', '', () => { G.pair = []; S.tap(); arrange(); }, !canPair()); add('Pedrito!', 'red', () => { G.confirm = true; S.tap(); ui(); }, k !== 'start'); }
@@ -210,9 +212,9 @@ const answer = (v) => G.ask?.ok(v);
 
 function tap(c) {
   if (!G) return; const p = G.hands.findIndex((h) => h.includes(c)), i = p < 0 ? -1 : G.hands[p].indexOf(c), k = G.ask?.kind, top = G.disc.at(-1) === c;
-  if (p === 0 && G.pair) { S.tap(); c.vb += 2; if (G.pair.includes(c)) G.pair = []; else G.pair.push(c); G.sel = [...G.pair]; if (G.pair.length === 2) { const two = G.pair; G.pair = null; G.sel = []; if (G.turn === 0) snap(0, two); else pair(0, two); } return arrange(); }
+  if (p === 0 && G.pair) { S.tap(); c.vb += 2; if (G.pair.includes(c)) G.pair = []; else G.pair.push(c); G.sel = [...G.pair]; if (G.pair.length === 2) { const two = G.pair; G.pair = null; G.sel = []; const top = G.disc.at(-1); if (G.snapOpen && two.every((x) => x.r === top.r)) snap(0, two); else pair(0, two); } return arrange(); }
   if (k === 'drawn') { if (p === 0) return answer(i); if (top || c === G.drawn) return answer('discard'); }
-  if (k === 'start' && top) { G.taking = !G.taking; G.confirm = false; S.tap(); return arrange(); }
+  if (k === 'start' && top) { G.pair = null; G.sel = []; G.taking = !G.taking; G.confirm = false; S.tap(); return arrange(); }
   if (G.taking && p === 0) { G.taking = false; return answer(['take', i]); }
   if (p === 0 && (k === 'seven' || k === 'nineA')) return answer(i);
   if (p > 0 && (k === 'eight' || k === 'nineB')) return answer([p, i]);
@@ -250,7 +252,7 @@ async function miss(p, cards) {
 async function effect(p, c) {
   if (!'789'.includes(c.r)) return; const foes = G.hands.map((_, i) => i).filter((i) => i !== p);
   if (p === 0) {
-    G.sel = [];
+    G.sel = []; G.power = true; ui(); await announce(c.r); G.power = false;
     if (c.r === '7') { const i = await ask('seven', 20000); const x = G.hands[0][i]; if (Number.isInteger(i) && x) await seen(x); }
     if (c.r === '8') { G.focus = true; S.zoom(); const a = await ask('eight', 20000); if (Array.isArray(a)) { say(`Você espia uma carta de ${NAMES[a[0]]}`); await seen(G.hands[a[0]][a[1]]); } G.focus = false; }
     if (c.r === '9') for (;;) {
@@ -264,6 +266,11 @@ async function effect(p, c) {
   if (c.r === '8') { const f = pick(foes), x = pick(G.hands[f].filter(Boolean)); x.vb += 3; G.know[p].add(x); S.tap(); say(f ? `${NAMES[p]} viu uma carta de ${NAMES[f]}` : `${NAMES[p]} viu uma carta sua`); }
   if (c.r === '9' && Math.random() < .7) { const f = pick(foes), a = own(), b = pick(G.hands[f].filter(Boolean)), i = G.hands[p].indexOf(a), j = G.hands[f].indexOf(b); G.hands[p][i] = b; G.hands[f][j] = a; S.swap(); say(f ? `${NAMES[p]} trocou uma carta com ${NAMES[f]}` : `${NAMES[p]} trocou uma carta com você!`); }
   arrange(); await sleep(900);
+}
+/** Diz o que a carta especial faz antes de pedir a escolha. */
+async function announce(r) {
+  const e = $('power'); e.innerHTML = `<div><svg aria-hidden="true"><use href="#i${r}"/></svg><p><small>Carta especial</small><b>${POWER[r][0]}</b></p></div>`; S.power(); const x = e.firstChild;
+  x.animate([{ transform: 'scale(.3) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(1deg)', opacity: 1, offset: .16 }, { transform: 'none', offset: .24 }, { transform: 'none', opacity: 1, offset: .9 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 1500, easing: 'ease-out', fill: 'forwards' }); await sleep(1400); e.innerHTML = '';
 }
 async function seen(x) { x.peek = true; S.flip(); S.peek(); arrange(); await ask('seen', 5000); x.peek = false; S.flip(); arrange(); await sleep(380); }
 async function putDown(p, i, from) {
@@ -288,7 +295,7 @@ async function bot(p) {
 function fresh() { const d = [...'shdc'].flatMap((s) => [...RANKS].map((r) => r + s)); d.push('X1', 'X2'); for (let i = d.length - 1; i; i--) { const j = rnd(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; }
 /** `o` arruma a mesa para um momento: hand, top, next (o monte), turn, sizes, note, call. */
 async function round(o = {}) {
-  run++; [...all].forEach(kill); $('slam').innerHTML = ''; $('said').innerHTML = ''; const n = cfg.players; if (totals.some((t) => t > 100)) totals = totals.map(() => 0);
+  run++; [...all].forEach(kill); $('slam').innerHTML = $('power').innerHTML = ''; $('said').innerHTML = ''; const n = cfg.players; if (totals.some((t) => t > 100)) totals = totals.map(() => 0);
   let deck = fresh(); const pull = (code) => { deck = deck.filter((x) => x !== code); return code; };
   G = { phase: 'deal', deck: [], hands: Array.from({ length: n }, () => []), disc: [], drawn: null, turn: o.turn ?? rnd(n), turns: 0, know: Array.from({ length: n }, () => new Set()), note: Array(n).fill(''), sel: [], ask: null, played: 0, up: false, quiet: o.quiet, quick: o.quick };
   if (o.note) { G.note[n - 1] = 'sem sinal'; if (n > 3) G.note[n - 2] = 'ausente'; }
@@ -303,7 +310,7 @@ async function round(o = {}) {
   for (;;) {
     while (G.snapNow) await sleep(80); arrange(); const p = G.turn; let r;
     if (G.note[p]) { clock(3000); await sleep(1600); drawCard(p); await sleep(900); await putDown(p, null, 'late'); } else r = p ? await bot(p) : await human();
-    if (r === 'call') return finish(p); G.turn = (p + 1) % n; G.turns++; G.taking = G.confirm = false; if (G.pair && G.turn === 0) { G.pair = null; G.sel = []; } arrange();
+    if (r === 'call') return finish(p); G.turn = (p + 1) % n; G.turns++; G.taking = G.confirm = false; arrange();
   }
 }
 async function finish(p) {
