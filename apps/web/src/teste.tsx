@@ -4,6 +4,8 @@ import { createGame, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, step, viewFor, 
 import { SettingsForm } from './SettingsForm.tsx';
 import { Table } from './Table.tsx';
 import { problemText } from './texts.ts';
+import '@fontsource-variable/rubik/index.css';
+import '@fontsource-variable/rubik/wght-italic.css';
 import './styles.css';
 
 /** One device plays everyone, with no server. Only to try the rules out: here the page does hold every card. */
@@ -66,22 +68,20 @@ function Trial() {
 
   const view = viewFor(game, seat);
   return (
-    <div className="game">
-      <header>
-        <b>Teste</b><span>Rodada {game.round} · até {game.settings.pointLimit} pts</span>
-        <details className="menu">
-          <summary>Opções</summary>
-          <div>
+    <div className="trial">
+      <Table key={seat} view={peek ? peekAll(view, game) : view} names={NAMES} offset={0}
+        send={(action) => run({ type: 'action', player: seat, action })}
+        alert={problem && <p className="alert" role="alert">{problem}</p>}
+        menu={(
+          <>
+            <h2>Teste</h2>
+            <p>Rodada {game.round}, até {game.settings.pointLimit} pontos</p>
             <label><input id="follow" type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Seguir quem joga</label>
             <label><input id="peek" type="checkbox" checked={peek} onChange={(e) => setPeek(e.target.checked)} /> Espiar todas as cartas</label>
             <button type="button" onClick={() => setGame(null)}>Encerrar partida</button>
-          </div>
-        </details>
-      </header>
-      {problem && <p className="alert" role="alert">{problem}</p>}
-      <Table key={seat} view={peek ? peekAll(view, game) : view} names={NAMES} offset={0}
-        send={(action) => run({ type: 'action', player: seat, action })}
-        after={<button type="button" className="main" onClick={() => setGame(null)}>Nova partida</button>} />
+          </>
+        )}
+        after={<button type="button" className="gold" onClick={() => setGame(null)}>Nova partida</button>} />
       <nav aria-label="Quem você controla">
         {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => { followed.current = turn; setSeat(i); }}>{NAMES[i]}{game.phase === 'reveal' && p.ready ? ' ✓' : ''}</button>)}
       </nav>

@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), game = $('game');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FEEL = calm ? { k: 170, d: 26, shake: 0, bits: .2, tilt: 0 } : { k: 330, d: 25, shake: 1, bits: 1, tilt: 1 };
-const NAMES = ['Você', 'Bia', 'Bernardo', 'Vó Lu', 'Rafa'], COLOR = { s: '#14161c', h: '#dd1530', d: '#1767e0', c: '#0b8a3c' };
+const NAMES = ['Você', 'Bia', 'Bernardo', 'Vó Lu', 'Rafa'], COLOR = { s: '#14161c', h: '#dd1530', d: '#dd1530', c: '#14161c' };
 const SUIT = { s: 'espadas', h: 'copas', d: 'ouros', c: 'paus' }, RANKS = 'A23456789TJQK';
 const RN = { A: 'ás', T: '10', J: 'valete', Q: 'dama', K: 'rei', X: 'curinga' };
 /** Lugares fixos da mão, coluna e linha: as 4 primeiras em 2×2 no meio, as extras dos lados. */
@@ -118,7 +118,7 @@ function layout() {
 let SB = 0;
 /** Os adversários (e, no fim, todos) em grade, com cartas grandes o bastante para o dedo. */
 function grid(ids, y0, y1) {
-  const cols = ids.length === 1 ? 1 : L.wide ? 3 : 2, rows = Math.ceil(ids.length / cols), cw = (W - 8) / cols, ch = (y1 - y0) / rows, w = Math.min((cw - 6) / 4 - 3, (ch - L.ph - 16) / 2 / 1.4 - 1, L.me.w * 1.1), body = L.ph + 8 + 2 * w * 1.4;
+  const cols = ids.length === 1 ? 1 : L.wide ? 3 : 2, rows = Math.ceil(ids.length / cols), cw = (W - 8) / cols, ch = (y1 - y0) / rows, w = Math.min((cw - 6) / 4 - 3, (ch - L.ph - 26) / 2 / 1.4 - 1, L.me.w * 1.1), body = L.ph + 8 + 2 * w * 1.4;
   return Object.fromEntries(ids.map((p, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, ids.length - r * cols); return [p, { x: W / 2 + (i % cols - (inRow - 1) / 2) * cw, y: y0 + r * ch + (ch - body) / 2 + L.ph / 2, w }]; }));
 }
 const spotAt = (seat, i, gap = seat.w * .07) => { const [c, r] = SPOT[i] ?? [i % 4, 2]; return { x: seat.x + (c - 1.5) * (seat.w + gap), y: seat.y + (seat.w * 1.4 + gap) * r, w: seat.w }; };
@@ -129,7 +129,7 @@ function arrange() {
   const z = reveal ? grid([...others, 0], L.top - 4, L.foot - (L.big ? 84 : 54)) : G.focus ? grid(others, L.top - 4, L.foot - (L.big ? 140 : 86)) : null;
   G.view = z; const holes = [];
   ids.forEach((p) => {
-    const s = z?.[p] ?? (p ? L.seats[p - 1] : null), hidden = !p && G.focus, seat = s ? { ...s, y: s.y + L.ph / 2 + 6 + s.w * .7 } : { x: L.me.x, y: L.me.y + L.me.w * .7 + (hidden ? H : 0), w: L.me.w };
+    const s = z?.[p] ?? (p ? L.seats[p - 1] : null), hidden = !p && G.focus, seat = s ? { ...s, y: s.y + L.ph / 2 + (reveal ? 16 : 6) + s.w * .7 } : { x: L.me.x, y: L.me.y + L.me.w * .7 + (hidden ? H : 0), w: L.me.w };
     G.hands[p].forEach((c, i) => {
       const at = spotAt(seat, i); if (!c) { holes.push(at); return; }
       const sel = G.sel.includes(c), chosen = sel && G.focus;
@@ -154,7 +154,7 @@ const nameOf = (c) => (c.r === 'X' ? 'curinga' : `${RN[c.r] ?? c.r} de ${SUIT[c.
 function plates(z) {
   const box = $('plates'); while (box.children.length > G.hands.length) box.lastChild.remove(); while (box.children.length < G.hands.length) { const e = document.createElement('div'); e.className = 'plate'; e.innerHTML = '<div><span></span><b></b></div>'; box.append(e); }
   G.hands.forEach((_, p) => {
-    const e = box.children[p], s = z?.[p] ?? (p ? L.seats[p - 1] : { x: L.me.x - 2 * (L.me.w * 1.075) + (L.big ? 70 : 43), y: L.prompt }), h = L.ph, note = G.phase === 'reveal' ? (G.caller === p ? 'Pedrito!' : '') : G.note[p];
+    const e = box.children[p], s = z?.[p] ?? (p ? L.seats[p - 1] : { x: L.me.x - 2 * (L.me.w * 1.075) + (L.big ? 70 : 43), y: L.prompt }), h = L.ph, note = G.phase === 'reveal' ? [G.caller === p && 'Pedrito!', G.final && `soma ${G.final[p]}`].filter(Boolean).join(' ') : G.note[p];
     // a sua plaquinha fica embaixo, fora do caminho da mão
     const mine = !p && !z, away = !p && G.focus, pw = L.big ? 176 : Math.min(118, W / 3 - 5), x = mine || away ? L.me.x : clamp(s.x, pw / 2 + 3, W - pw / 2 - 3), y = away ? H + 200 : mine ? L.foot - h / 2 : s.y;
     e.style.cssText = `--h:${h}px;--w:${pw}px;transform:translate(${x}px,${y}px);transition:transform .4s cubic-bezier(.2,1.2,.3,1)`;
@@ -314,7 +314,7 @@ async function round(o = {}) {
   }
 }
 async function finish(p) {
-  G.phase = 'reveal'; G.caller = p; G.pair = null; G.sel = []; G.snapOpen = G.snapNow = G.focus = false; G.sums = []; G.note = G.note.map(() => ''); if (G.drawn) { kill(G.drawn); G.drawn = null; } say(`${NAMES[p]} chamou Pedrito!`); arrange(); await slam('Pedrito!', p ? `${NAMES[p]} chamou` : 'Você chamou'); await sleep(1150); unslam();
+  G.phase = 'reveal'; G.caller = p; for (const h of G.hands) for (const c of h) if (c) c.expo = false; G.pair = null; G.sel = []; G.snapOpen = G.snapNow = G.focus = false; G.sums = []; G.note = G.note.map(() => ''); if (G.drawn) { kill(G.drawn); G.drawn = null; } say(`${NAMES[p]} chamou Pedrito!`); arrange(); await slam('Pedrito!', p ? `${NAMES[p]} chamou` : 'Você chamou'); await sleep(1150); unslam();
   const n = cfg.players, order = Array.from({ length: n }, (_, i) => (p + 1 + i) % n); let t = 0;
   for (const q of order) {
     let sum = 0; if (q === p) { S.roll(1); await sleep(1000); }
@@ -326,7 +326,7 @@ async function finish(p) {
   if (right) { S.win(); confetti(); shake(10); wave(v.x, v.y + 40, '#ffd466', 220); sparks(v.x, v.y + 40, 60, undefined, 600); } else { S.lose(); shake(18); wave(v.x, v.y + 40, '#f0283c', 200); }
   await sleep(1300); const add = G.sums.map((s, i) => (i !== p ? s : right ? 0 : s + 10));
   add.forEach((a, i) => { const s = G.view[i]; setTimeout(() => { pop(`+${a}`, s.x + 34, s.y - 4, a ? 'red' : 'gold'); S.coin(i); }, i * 110); }); await sleep(n * 110 + 700);
-  G.sums = null; totals = totals.map((x, i) => x + (add[i] ?? 0)); arrange(); S.land(); await ask('next'); round();
+  G.final = G.sums; G.sums = null; totals = totals.map((x, i) => x + (add[i] ?? 0)); arrange(); S.land(); await ask('next'); round();
 }
 
 /* ── menu de momentos ── */

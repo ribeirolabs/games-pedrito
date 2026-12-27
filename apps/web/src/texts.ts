@@ -25,17 +25,17 @@ const PROBLEMS: Record<string, string> = {
 export const problemText = (code: string): string => PROBLEMS[code] ?? 'Algo deu errado.';
 
 /** What the last step was. Names no card, except for a pair: that goes under the discard, where nobody would see it. */
-export function movesText(moves: readonly Move[], nameOf: (player: number) => string): string {
+export function movesText(moves: readonly Move[], nameOf: (player: number) => string, you: number): string {
   return moves.flatMap((m) => {
     switch (m.type) {
       case 'drew': return moves.length === 1 ? `${nameOf(m.player)} comprou do monte` : [];
       case 'swapped': return m.from === 'pile' ? `${nameOf(m.player)} trocou uma carta` : `${nameOf(m.player)} pegou o descarte`;
-      case 'discarded': return moves.some((x) => x.type === 'drew') ? `O tempo de ${nameOf(m.player)} acabou` : `${nameOf(m.player)} descartou`;
+      case 'discarded': return moves.some((x) => x.type === 'drew') ? (m.player === you ? 'Seu tempo acabou' : `O tempo de ${nameOf(m.player)} acabou`) : `${nameOf(m.player)} descartou`;
       case 'snapped': return `${nameOf(m.player)} ${m.slots.length === 2 ? 'descartou um par no descarte rápido' : 'acertou o descarte rápido'}`;
       case 'paired': return `${nameOf(m.player)} descartou um par de ${pairName(m.cards[0]!)}`;
       case 'missed': return `${nameOf(m.player)} errou${m.extra.length ? ` e comprou ${m.extra.length === 1 ? 'uma carta' : `${m.extra.length} cartas`}` : ''}`;
-      case 'peeked': return m.target === m.player ? `${nameOf(m.player)} viu uma carta sua` : `${nameOf(m.player)} viu uma carta de ${nameOf(m.target)}`;
-      case 'traded': return `${nameOf(m.player)} trocou uma carta com ${nameOf(m.target)}`;
+      case 'peeked': return m.target === m.player ? `${nameOf(m.player)} viu uma carta ${m.player === you ? 'sua' : 'própria'}` : `${nameOf(m.player)} viu uma carta ${m.target === you ? 'sua' : `de ${nameOf(m.target)}`}`;
+      case 'traded': return `${nameOf(m.player)} trocou uma carta com ${m.target === you ? 'você' : nameOf(m.target)}`;
       case 'skipped': return `${nameOf(m.player)} não usou a carta especial`;
       case 'called': return `${nameOf(m.player)} chamou Pedrito!`;
       case 'passed': return `${nameOf(m.player)} passou a vez`;

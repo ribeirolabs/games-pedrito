@@ -17,6 +17,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/rubik':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@pedrito/rules':
         specifier: workspace:*
         version: link:../../packages/rules
@@ -276,6 +279,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/rubik@6.0.0':
+    resolution: {integrity: sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1248,6 +1254,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/rubik@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 

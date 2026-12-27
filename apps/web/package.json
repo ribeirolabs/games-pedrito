@@ -14,6 +14,7 @@
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
+    "@fontsource-variable/rubik": "^6.0.0",
     "@pedrito/rules": "workspace:*",
     "@ribeirolabs/multiplayer": "^0.2.1",
     "react": "^19.3.1",

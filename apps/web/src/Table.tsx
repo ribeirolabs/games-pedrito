@@ -1,218 +1,62 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Action, GameView } from '@pedrito/rules';
-import { CardView } from './Card.tsx';
-import { movesText } from './texts.ts';
+import { SYMBOLS } from './table/art.ts';
+import { Scene, type SceneProps } from './table/scene.ts';
+import { audioOn, playMusic, setAudio, type Channel } from './table/sound.ts';
+import './table/table.css';
 
-export interface TableProps {
-  view: GameView;
-  names: readonly string[];
-  /** Server clock minus this device's. */
-  offset: number;
-  send: (action: Action) => void;
-  /** Something to say about a player, such as "sem sinal". */
-  note?: (player: number) => string | null;
+export interface TableProps extends SceneProps {
   /** After the match. */
   after?: ReactNode;
+  /** Inside the menu, above the sound. */
+  menu: ReactNode;
+  /** Something is wrong. */
+  alert?: ReactNode;
 }
 
-/** Places in a row, twice as many for your own on a wide screen. Two rows are always there, so that a penalty card moves nothing. */
-const ACROSS = 4;
-/** A second tap on the card just played would otherwise be a wrong quick discard. */
-const DOUBLE_TAP_MS = 400;
-const MOVED_MS = 1_500;
+const CHANNELS: readonly (readonly [Channel, string])[] = [['sound', 'Efeitos'], ['music', 'Música']];
 
-/** Choosing two cards that match each other. */
-type Pairing = { round: number; first: number | null };
+/** The table itself is drawn by `Scene`, outside React. Around it: the menu, the alerts and what comes after the match. */
+export function Table({ view, names, offset, send, note, after, menu, alert }: TableProps) {
+  const root = useRef<HTMLDivElement>(null), scene = useRef<Scene | null>(null);
+  const [open, setOpen] = useState(false);
+  const [audio, setOn] = useState(() => ({ sound: audioOn('sound'), music: audioOn('music') }));
+  const props: SceneProps = { view, names, offset, send, note };
+  const latest = useRef(props);
+  latest.current = props;
 
-function useNow(every: number): number {
-  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), every);
-    return () => clearInterval(timer);
-  }, [every]);
-  return now;
-}
-
-/** The last thing that happened, and the places it touched for a moment. */
-function useLast(view: GameView, names: readonly string[]) {
-  const [said, setSaid] = useState('');
-  const [moved, setMoved] = useState<readonly string[]>([]);
-  const name = useRef(names);
-  name.current = names;
+    const made = scene.current = new Scene(root.current!, latest.current), stop = playMusic();
+    return () => { stop(); made.destroy(); scene.current = null; };
+  }, []);
+  useEffect(() => { scene.current?.update(latest.current); });
   useEffect(() => {
-    if (!view.moves.length) return;
-    setSaid(movesText(view.moves, (p) => name.current[p] ?? ''));
-    setMoved(view.moves.flatMap((m) => m.type === 'peeked' ? [`${m.target}-${m.slot}`] : m.type === 'traded' ? [`${m.player}-${m.slot}`, `${m.target}-${m.other}`] : ('slot' in m ? [m.slot] : 'slots' in m ? [...m.slots, ...('extra' in m ? m.extra : [])] : []).map((slot) => `${'player' in m ? m.player : ''}-${slot}`)));
-    const timer = setTimeout(() => setMoved([]), MOVED_MS);
-    return () => clearTimeout(timer);
-  }, [view]);
-  return { said, moved };
-}
-
-export function Table({ view, names, offset, send, note, after }: TableProps) {
-  const now = useNow(200) + offset;
-  const { said, moved } = useLast(view, names);
-  /** The card of the discard pile they are about to take. */
-  const [taking, setTaking] = useState<number | null>(null);
-  const [asking, setAsking] = useState<number | null>(null);
-  const [paired, setPairing] = useState<Pairing | null>(null);
-  /** For a 9: the two cards, chosen in any order. */
-  const [trade, setTrade] = useState<{ turn: number; slot?: number; theirs?: { player: number; slot: number } } | null>(null);
-  const played = useRef(0);
-
-  const { turn, discard, you, players } = view;
-  const mine = turn?.player === you, power = turn?.power ?? null, using = mine ? power : null, choosing = mine && !turn.drew && !power;
-  const waiting = turn?.from != null && now < turn.from;
-  const free = choosing && !waiting;
-  const isTaking = free && discard !== null && taking === discard.id;
-  const isAsking = free && asking === turn.id;
-  const canSnap = view.snapOpen && !isTaking;
-  const me = players[you], caller = view.result?.caller ?? null;
-
-  // Four, because nobody goes below two.
-  const canPair = !using && view.phase === 'turn' && !!me && me.slots.filter((c) => c !== null).length >= 4;
-  const pairing = canPair && paired?.round === view.round ? paired : null;
-  useEffect(() => {
-    // The card they had chosen is someone else's now.
-    if (view.moves.some((m) => m.type === 'traded' && (m.player === you || m.target === you))) setPairing(null);
-  }, [view]);
-  const chosen = using === '9' && trade?.turn === turn?.id ? trade : null;
-  const act = (action: Action) => { played.current = Date.now(); setTrade(null); send(action); };
-  /** A tap on any card while using a 7, 8 or 9. */
-  const pick = (target: number, slot: number) => {
-    if (!turn) return;
-    if (using !== '9') return act({ type: 'peek', turn: turn.id, target, slot });
-    const next = target === you ? { ...chosen, turn: turn.id, slot } : { ...chosen, turn: turn.id, theirs: { player: target, slot } };
-    if (next.slot === undefined || !next.theirs) return setTrade(next);
-    act({ type: 'trade', turn: turn.id, slot: next.slot, target: next.theirs.player, other: next.theirs.slot });
-  };
-  const startPair = () => {
-    setTaking(null);
-    setPairing({ round: view.round, first: null });
-  };
-  const choose = (p: Pairing, slot: number) => {
-    if (p.first === null) return setPairing({ ...p, first: slot });
-    if (p.first === slot) return setPairing({ ...p, first: null });
-    played.current = Date.now();
-    setPairing(null);
-    send({ type: 'pair', round: p.round, slots: [p.first, slot] });
-  };
-
-  const tap = (slot: number) => {
-    if (using === '7' || using === '9') pick(you, slot);
-    else if (pairing) choose(pairing, slot);
-    else if (view.drawn && turn) { played.current = Date.now(); send({ type: 'swap', turn: turn.id, slot }); }
-    else if (isTaking && turn) { played.current = Date.now(); setTaking(null); send({ type: 'take', turn: turn.id, discard: discard.id, slot }); }
-    else if (canSnap && discard && Date.now() - played.current > DOUBLE_TAP_MS) send({ type: 'snap', discard: discard.id, slots: [slot] });
-  };
-
-  const rows = (count: number) => ({ '--rows': Math.max(2, Math.ceil(count / ACROSS)), '--wide-rows': Math.ceil(count / (2 * ACROSS)) }) as React.CSSProperties;
-  const others = players.map((_, i) => (you + 1 + i) % players.length).slice(0, -1).filter((i) => !players[i]!.out);
-  const left = view.deadline === null ? null : Math.max(0, Math.ceil((view.deadline - now) / 1000));
-  const status = view.phase === 'memorize' ? 'Decore suas cartas'
-    : view.phase === 'reveal' ? 'Fim da rodada'
-    : view.phase === 'finished' ? 'Fim da partida'
-    : mine ? 'Sua vez' : `Vez de ${names[turn?.player ?? 0]}`;
-  const hint = view.phase !== 'turn' ? ''
-    : pairing ? (pairing.first === null ? 'Toque nas duas cartas iguais' : 'Agora toque na outra')
-    : using === '7' ? 'Toque numa carta sua para ver'
-    : using === '8' ? 'Toque numa carta de outro jogador para ver'
-    : using ? (!chosen ? 'Troque: toque numa sua e numa de outro' : chosen.theirs ? 'Agora toque na sua carta' : 'Agora toque na carta do outro jogador')
-    : power ? `${names[turn!.player]} pode usar o ${power}`
-    : view.drawn ? 'Toque numa carta sua para trocar, ou descarte'
-    : isTaking ? 'Toque na sua carta que vai sair'
-    : waiting && view.snapOpen ? 'Descarte rápido aberto'
-    : free ? 'Compre do monte, pegue o descarte ou chame Pedrito' : '';
-  const over = view.phase === 'reveal' || view.phase === 'finished';
+    if (!open) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('keydown', close);
+    return () => removeEventListener('keydown', close);
+  }, [open]);
 
   return (
-    <main className={`table${over ? ' over' : ''}`}>
-      <section className="others" data-count={others.length}>
-        {others.map((i) => {
-          const p = players[i]!, extra = note?.(i) ?? (p.present ? null : 'ausente');
-          return (
-            <article key={i} className={turn?.player === i ? 'player on' : 'player'} aria-label={names[i]}>
-              <h2><span>{names[i]}</span><small>{p.total}</small></h2>
-              {(extra || caller === i) && <p className="tag">{caller === i ? 'Pedrito!' : extra}</p>}
-              <div className="slots" style={rows(p.slots.length)}>
-                {p.slots.map((card, slot) => <CardView key={slot} card={card} label={`${names[i]}, carta ${slot + 1}`} moved={moved.includes(`${i}-${slot}`) || (chosen?.theirs?.player === i && chosen.theirs.slot === slot)}
-                  onTap={using === '8' || using === '9' ? () => pick(i, slot) : undefined} />)}
-              </div>
-            </article>
-          );
-        })}
-      </section>
-
-      <section className="middle">
-        <p className={mine ? 'status on' : 'status'} role="status">{status}{left !== null && view.phase !== 'finished' && <time>{left}s</time>}</p>
-        {over ? <Result view={view} names={names} /> : (
-          <div className="piles">
-            <figure>
-              <CardView card={view.canDraw ? 'down' : null} label="Monte" disabled={!free || !view.canDraw} onTap={() => turn && send({ type: 'draw', turn: turn.id })} />
-              <figcaption>Monte · {view.pile}</figcaption>
-            </figure>
-            <figure className={isTaking ? 'chosen' : undefined}>
-              <CardView card={discard?.card ?? null} label="Descarte" disabled={!free && !view.drawn}
-                onTap={() => {
-                  if (view.drawn && turn) { played.current = Date.now(); send({ type: 'discard', turn: turn.id }); }
-                  else setTaking(isTaking ? null : discard!.id);
-                }} />
-              <figcaption>{view.snapOpen ? <mark>Descarte</mark> : 'Descarte'}</figcaption>
-            </figure>
-            {turn?.drew && (
-              <figure className="drawn">
-                <CardView card={view.drawn ?? 'down'} label="Carta comprada" />
-                <figcaption>{mine ? 'Você comprou' : 'Comprada'}</figcaption>
-              </figure>
-            )}
+    <main className="game">
+      <svg className="symbols" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SYMBOLS }} />
+      <div className="table" ref={root} />
+      <button type="button" className="open-menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+      {alert && <div className="alerts">{alert}</div>}
+      {view.phase === 'finished' && after && <div className="after">{after}</div>}
+      {open && (
+        <div className="sheet" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Menu">
+            {menu}
+            <h2>Som</h2>
+            <div className="switches">
+              {CHANNELS.map(([channel, label]) => (
+                <button key={channel} type="button" aria-pressed={audio[channel]} onClick={() => { setAudio(channel, !audio[channel]); setOn({ ...audio, [channel]: !audio[channel] }); }}>{label}: {audio[channel] ? 'sim' : 'não'}</button>
+              ))}
+            </div>
+            <button type="button" className="main" autoFocus onClick={() => setOpen(false)}>Voltar ao jogo</button>
           </div>
-        )}
-        <p className="said" aria-live="polite">{over ? '' : hint || said}</p>
-      </section>
-
-      {me && !me.out && (
-        <section className={mine ? 'mine on' : 'mine'} aria-label="Suas cartas">
-          <h2><span>{names[you]}</span>{caller === you && <em className="tag">Pedrito!</em>}<small>{me.total} pts</small></h2>
-          <div className="slots" style={rows(me.slots.length)}>
-            {me.slots.map((card, slot) => <CardView key={slot} card={card} label={`Sua carta ${slot + 1}`} moved={moved.includes(`${you}-${slot}`) || pairing?.first === slot || chosen?.slot === slot}
-              onTap={view.phase === 'memorize' || over ? undefined : () => tap(slot)} />)}
-          </div>
-          <div className="actions">
-            {view.phase === 'reveal' && (view.deadline === null
-              ? <p>Esperando mais alguém voltar para continuar</p>
-              : <button type="button" className="main" disabled={me.ready} onClick={() => send({ type: 'next', round: view.round })}>{me.ready ? 'Esperando os outros…' : 'Continuar'}</button>)}
-            {view.phase === 'finished' && after}
-            {view.drawn && turn && <button type="button" className="main" onClick={() => { played.current = Date.now(); send({ type: 'discard', turn: turn.id }); }}>Descartar a comprada</button>}
-            {using && turn && <button type="button" onClick={() => act({ type: 'skip', turn: turn.id })}>Pular</button>}
-            {canPair && !isAsking && <button type="button" aria-pressed={pairing !== null} onClick={() => (pairing ? setPairing(null) : startPair())}>{pairing ? 'Cancelar par' : 'Descartar par'}</button>}
-            {choosing && !pairing && (isAsking
-              ? <><button type="button" className="main" onClick={() => { setAsking(null); send({ type: 'pedrito', turn: turn.id }); }}>Confirmar Pedrito!</button><button type="button" onClick={() => setAsking(null)}>Voltar</button></>
-              : <button type="button" disabled={!free} onClick={() => setAsking(turn.id)}>Pedrito!</button>)}
-          </div>
-        </section>
+        </div>
       )}
     </main>
-  );
-}
-
-function Result({ view, names }: { view: GameView; names: readonly string[] }) {
-  const { result, winners } = view;
-  return (
-    <div className="result">
-      {winners && <p className="won">{winners.length === 1 ? `${names[winners[0]!]} venceu!` : `${winners.map((w) => names[w]).join(' e ')} dividiram a vitória!`}</p>}
-      {result && (
-        <table>
-          <thead><tr><th>Jogador</th><th>Soma</th><th>Pontos</th><th>Total</th></tr></thead>
-          <tbody>
-            {result.players.map((p, i) => p && (
-              <tr key={i}>
-                <th scope="row">{names[i]}{result.caller === i && <em>{result.callerRight ? 'Pedrito certo' : 'Pedrito errado'}</em>}</th>
-                <td>{p.sum}</td><td>+{p.points}</td><td><b>{view.players[i]!.total}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
   );
 }

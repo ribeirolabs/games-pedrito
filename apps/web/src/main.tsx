@@ -8,6 +8,8 @@ import { game, type RoomAction, type RoomView } from './room.ts';
 import { SettingsForm, useDraft } from './SettingsForm.tsx';
 import { Table } from './Table.tsx';
 import { problemText } from './texts.ts';
+import '@fontsource-variable/rubik/index.css';
+import '@fontsource-variable/rubik/wght-italic.css';
 import './styles.css';
 
 const SERVER = '/';
@@ -113,19 +115,11 @@ function Room({ code, name, onExit }: { code: string; name: string; onExit: () =
   if (!view.match) return <Lobby {...{ code, view, isHost, people, alert, send, leave }} />;
 
   return (
-    <div className="game">
-      <header>
-        <b>Pedrito</b><span>Rodada {view.match.round} · até {view.settings.pointLimit} pts</span>
-        <details className="menu">
-          <summary>Sala {code}</summary>
-          <div>{people}<button type="button" onClick={leave}>Sair da sala</button></div>
-        </details>
-      </header>
-      {alert}
-      <Table view={view.match} names={view.people.map((p) => p.name)} offset={clockOffset} send={(action) => send({ type: 'play', action })}
-        note={(i) => (seatOf(view.people[i]!.id)?.connected === false ? 'sem sinal' : null)}
-        after={isHost ? <button type="button" className="main" onClick={() => send({ type: 'again' })}>Jogar de novo</button> : <p>O anfitrião pode começar outra.</p>} />
-    </div>
+    <Table view={view.match} names={view.people.map((p) => p.name)} offset={clockOffset} send={(action) => send({ type: 'play', action })}
+      note={(i) => (seatOf(view.people[i]!.id)?.connected === false ? 'sem sinal' : null)}
+      alert={alert}
+      menu={<><h2>Sala <span className="code">{code}</span></h2><p>Rodada {view.match.round}, até {view.settings.pointLimit} pontos</p>{people}<button type="button" onClick={leave}>Sair da sala</button></>}
+      after={isHost ? <button type="button" className="gold" onClick={() => send({ type: 'again' })}>Jogar de novo</button> : <p>O anfitrião pode começar outra.</p>} />
   );
 }
 

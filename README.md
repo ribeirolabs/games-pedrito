@@ -2,13 +2,15 @@
 
 Jogo de cartas de memória, da família do Cabo/Cambio, para 2 a 5 pessoas pelo navegador. Para celular e tablet; no computador, a versão de tablet em landscape.
 
-Pronto até aqui: as regras e uma versão jogável com salas e visual provisório. O visual de verdade e as animações vêm depois.
+Pronto até aqui: as regras, as salas e a mesa, com animações e som. A tela inicial e a sala de espera ainda têm visual provisório.
 
 | Onde | O quê |
 |---|---|
 | [`packages/rules`](packages/rules) | As regras, sem rede nem tela |
 | [`apps/web/src/room.ts`](apps/web/src/room.ts) | Liga as regras à lib [`@ribeirolabs/multiplayer`](https://github.com/ribeirolabs/multiplayer), que cuida de salas, códigos, reconexão e relógio |
 | [`apps/web/src`](apps/web/src) | As telas. `main.tsx` é o jogo online; `teste.tsx` é a tela em que uma pessoa joga por todos, sem servidor |
+| [`apps/web/src/table`](apps/web/src/table) | A mesa: `scene.ts` leva as cartas ao lugar conforme o que o servidor conta, `layout.ts` mede a tela, `feel.ts` tem as molas e os efeitos, `sound.ts` gera os sons e a música, sem arquivos |
+| [`design/mesa`](design/mesa) | O protótipo da mesa, jogável contra o computador. Os desenhos das cartas especiais seguem [`ICONS.md`](ICONS.md) |
 | [`apps/web/server`](apps/web/server) | O Worker da Cloudflare |
 | [`apps/web/e2e`](apps/web/e2e) | Testes com vários navegadores ao mesmo tempo |
 

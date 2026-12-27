@@ -73,10 +73,35 @@ export class Player {
   card(slot: number) {
     return this.page.getByRole('button', { name: `Sua carta ${slot + 1}:` });
   }
+  /** Your cards, whichever way up. */
+  get mine() {
+    return this.page.locator('.card[aria-label^="Sua carta"]');
+  }
+  /** Everyone else's. */
+  get theirs() {
+    return this.page.locator('.card[aria-label*=", carta "]');
+  }
+  plate(name: string) {
+    return this.page.locator('.plate', { hasText: name });
+  }
   button(name: string) {
     return this.page.getByRole('button', { name });
   }
 }
+
+/** What on the table is cut off, or lies where it should not. Call it when the cards have come to rest. */
+export const misfits = (page: Page): Promise<string[]> => page.evaluate(() => {
+  const table = document.querySelector('.table')!, frame = table.getBoundingClientRect(), out: string[] = [];
+  const boxes = (selector: string) => [...table.querySelectorAll<HTMLElement>(selector)].map((el) => ({ el, r: el.getBoundingClientRect(), name: el.getAttribute('aria-label') ?? el.textContent ?? '' })).filter(({ r }) => r.width > 0 && r.bottom > frame.top - 20 && r.top < frame.bottom + 20);
+  const cards = boxes('.card:not([aria-hidden])'), buttons = boxes('.actions button'), all = [...cards, ...buttons, ...boxes('.plate'), ...boxes('.prompt > *')];
+  for (const { r, name } of all) if (r.left < frame.left - 1 || r.right > frame.right + 1 || r.top < frame.top - 1 || r.bottom > frame.bottom + 1) out.push(`cortado: ${name}`);
+  for (const b of buttons) {
+    if (b.r.height < 44) out.push(`botão baixo: ${b.name}`);
+    for (const c of cards) if (c.r.bottom > b.r.top + 2 && c.r.right > b.r.left && c.r.left < b.r.right) out.push(`${c.name} sobre ${b.name}`);
+  }
+  for (const { el, r, name } of cards) if (el.classList.contains('pick') && r.width < 40) out.push(`carta pequena para tocar: ${name} ${Math.round(r.width)}`);
+  return out;
+});
 
 export async function room(browser: Browser, names: string[], viewports: { width: number; height: number }[] = []): Promise<Player[]> {
   const players = await Promise.all(names.map((name, i) => Player.open(browser, name, viewports[i])));
