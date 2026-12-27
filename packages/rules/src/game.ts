@@ -5,7 +5,7 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 7;
+const GAME_VERSION = 8;
 
 /**
  * choose: everyone picks which of their own cards to see. Nothing is shown yet.

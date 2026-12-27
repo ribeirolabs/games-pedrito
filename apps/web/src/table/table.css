@@ -36,11 +36,8 @@
 .face .big { right: 9px; bottom: 10px; width: 76px; height: 76px; }
 .face .small { left: 12px; top: 78px; width: 28px; height: 28px; }
 .face.power .small { left: auto; right: 12px; top: 16px; width: 42px; height: 42px; }
-.face i { position: absolute; right: 7px; bottom: 8px; width: 82px; height: 82px; border-radius: 17px; display: grid; place-items: center; background: var(--c); color: #fff; }
+.face i { position: absolute; right: 7px; bottom: 8px; width: 82px; height: 82px; border-radius: 17px; display: grid; place-items: center; background: var(--c); color: #fff; font-size: 70px; font-style: normal; font-weight: 800; line-height: 1; }
 .face i svg { position: static; width: 64px; height: 64px; }
-.face.joker { background: linear-gradient(150deg, #ffe58f, #ff9d3c 45%, #e8365f); color: #fff; }
-.face.joker b { inset: 16px 0 auto; text-align: center; font-size: 88px; font-style: italic; font-weight: 900; text-shadow: 0 4px 0 #a51f3d; }
-.face.joker em { position: absolute; inset: auto 0 16px; text-align: center; font-size: 23px; font-style: normal; font-weight: 800; line-height: 1; }
 .card > .glow { inset: -5px; border-radius: 15px; opacity: 0; transition: opacity .18s; box-shadow: 0 0 0 4px var(--gold), 0 0 24px 7px #ffc23fb0; }
 .card.pick .glow { opacity: .75; }
 .card.chosen .glow { opacity: 1; box-shadow: 0 0 0 7px #fff, 0 0 30px 10px #7fe9ff; }

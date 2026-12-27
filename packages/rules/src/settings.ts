@@ -14,8 +14,6 @@ export interface Settings {
   choose: number;
   /** Packs of 52. */
   decks: number;
-  /** 1: two jokers in each pack. */
-  jokers: number;
   /** 1: the queen of spades is worth 0. 0: 12, like the others. */
   queen: number;
   /** One turn. */
@@ -38,7 +36,7 @@ export interface Settings {
   pointLimit: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { memorize: 10, seen: 2, choose: 15, decks: 2, jokers: 0, queen: 1, turn: 30, snap: 3, expose: 3, powers: 1, power: 15, peek: 5, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
+export const DEFAULT_SETTINGS: Settings = { memorize: 10, seen: 2, choose: 15, decks: 2, queen: 1, turn: 30, snap: 3, expose: 3, powers: 1, power: 15, peek: 5, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
 
 /** Any whole number of steps from `min` to `max`. The lobby draws its controls from this. */
 export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max: number; step: number }>> = {
@@ -46,7 +44,6 @@ export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max:
   seen: { min: 1, max: CARDS_EACH, step: 1 },
   choose: { min: 5, max: 60, step: 5 },
   decks: { min: 1, max: 2, step: 1 },
-  jokers: { min: 0, max: 1, step: 1 },
   queen: { min: 0, max: 1, step: 1 },
   turn: { min: 10, max: 120, step: 5 },
   snap: { min: 0, max: 10, step: 1 },

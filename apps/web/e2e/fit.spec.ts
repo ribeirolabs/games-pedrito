@@ -70,6 +70,7 @@ test('the table follows when the space kept for a top bar turns into a smaller s
     await screen(height, bar);
     await page.clock.runFor(1_500);
     expect(await misfits(page)).toEqual([]);
-    expect(Math.round(under - (await plate()))).toBe(moved);
+    // A hair the other way rounds to -0, which is not `toBe(0)`.
+    expect(Math.round(under - (await plate())) + 0).toBe(moved);
   }
 });

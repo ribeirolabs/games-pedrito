@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import type { GameView } from '@pedrito/rules';
 
-const CARD = /\b(?:[2-9TJQKA][shdc]|X[12])\b/g;
+const CARD = /\b[2-9TJQKA][shdc]\b/g;
 
 /** One person on their own device. Reads everything the server sends, and fails on a card they should not get. */
 export class Player {

@@ -1,6 +1,6 @@
 import { rankOf, type Card, type Move } from '@pedrito/rules';
 
-const PAIR_NAME: Record<string, string> = { A: 'ases', T: '10', J: 'valetes', Q: 'damas', K: 'reis', X: 'curingas' };
+const PAIR_NAME: Record<string, string> = { A: 'ases', T: '10', J: 'valetes', Q: 'damas', K: 'reis' };
 const pairName = (card: Card): string => PAIR_NAME[rankOf(card)] ?? rankOf(card);
 
 /** Why something didn't work, from the room or from the rules. */
@@ -52,7 +52,6 @@ export const SETTING_LABELS = {
   seen: ['Cartas vistas no início', ''],
   choose: ['Tempo para escolher quais ver', 's'],
   decks: ['Baralhos', ''],
-  jokers: ['Curingas', ''],
   queen: ['Dama de espadas vale 0', ''],
   turn: ['Tempo por jogada', 's'],
   snap: ['Espera do descarte rápido', 's'],

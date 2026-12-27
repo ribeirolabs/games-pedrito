@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { Card } from '@pedrito/rules';
+import { DEFAULT_SETTINGS, type Card } from '@pedrito/rules';
 import { drawBack, drawFelt, paintFace, SYMBOLS } from './table/art.ts';
 import './table/table.css';
 
@@ -42,7 +42,7 @@ export function Logo({ small = false }: { small?: boolean }) {
 
 function PaperCard({ card }: { card: Card | null }) {
   const face = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (card) paintFace(face.current!, card, true); }, [card]);
+  useEffect(() => { if (card) paintFace(face.current!, card, DEFAULT_SETTINGS); }, [card]);
   return <span className="card"><span className="shadow" />{card ? <span ref={face} className="face" /> : <span className="back" />}</span>;
 }
 

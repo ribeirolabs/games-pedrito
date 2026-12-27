@@ -157,10 +157,10 @@ export class Scene {
 
   /** Carries one move out with the cards that are on the table. Whatever does not fit is left for `match`. */
   private play(m: Move, before: GameView): void {
-    const v = this.p.view, powers = v.settings.powers > 0, hand = 'player' in m ? this.hands[m.player] ??= [] : [];
+    const v = this.p.view, { settings } = v, hand = 'player' in m ? this.hands[m.player] ??= [] : [];
     switch (m.type) {
       case 'dealt': return this.deal();
-      case 'opened': { const b = this.spawn(); b.show(m.card, powers); this.toPile(b); S.flip(); return; }
+      case 'opened': { const b = this.spawn(); b.show(m.card, settings); this.toPile(b); S.flip(); return; }
       case 'drew': this.drawn = this.spawn(); S.slide(); if (m.player === v.you) this.later(90, () => S.flip()); return;
       case 'swapped': {
         const old = hand[m.slot] ?? this.spawn();
@@ -168,7 +168,7 @@ export class Scene {
         if (m.from === 'pile') this.drawn = null;
         into.hide(this.last);
         hand[m.slot] = into;
-        old.show(m.card, powers);
+        old.show(m.card, settings);
         this.toPile(old);
         S.swap();
         return this.landed();
@@ -176,7 +176,7 @@ export class Scene {
       case 'discarded': {
         const b = this.drawn ?? this.spawn();
         this.drawn = null;
-        b.show(m.card, powers);
+        b.show(m.card, settings);
         this.toPile(b);
         S.slide();
         if (m.player === v.you && v.turn?.player === v.you && v.turn.power) this.announce(v.turn.power);
@@ -187,7 +187,7 @@ export class Scene {
         m.slots.forEach((slot, i) => {
           const b = hand[slot] ?? this.spawn();
           hand[slot] = null;
-          b.show(m.cards[i]!, powers);
+          b.show(m.cards[i]!, settings);
           this.toPile(b);
         });
         if (top) this.pile.push(top);
@@ -244,7 +244,7 @@ export class Scene {
 
   /** Makes the table hold exactly what the view says: nothing more, nothing less, and no face it should not show. */
   private match(): void {
-    const v = this.p.view, powers = v.settings.powers > 0;
+    const v = this.p.view, { settings } = v;
     this.hands.length = v.players.length;
     v.players.forEach((p, i) => {
       const hand = this.hands[i] ??= [];
@@ -252,16 +252,16 @@ export class Scene {
         const card = p.slots[slot] ?? null;
         if (card === null) { this.kill(hand[slot]); hand[slot] = null; continue; }
         const b = hand[slot] ??= this.spawn();
-        if (card === 'down') b.hide(this.last); else b.show(card, powers);
+        if (card === 'down') b.hide(this.last); else b.show(card, settings);
       }
       hand.length = p.slots.length;
     });
     const top = this.pile.at(-1);
     if (!v.discard) { this.pile.forEach((b) => this.kill(b)); this.pile = []; }
-    else if (top?.card !== v.discard.card) { const b = this.spawn(); b.show(v.discard.card, powers); this.toPile(b); }
+    else if (top?.card !== v.discard.card) { const b = this.spawn(); b.show(v.discard.card, settings); this.toPile(b); }
     while (this.pile.length > 4) this.kill(this.pile.shift());
     if (!v.turn?.drew) { this.kill(this.drawn); this.drawn = null; }
-    else { this.drawn ??= this.spawn(); if (v.drawn) this.drawn.show(v.drawn, powers); }
+    else { this.drawn ??= this.spawn(); if (v.drawn) this.drawn.show(v.drawn, settings); }
 
     const held = new Set([...this.hands.flat(), ...this.pile, this.drawn]);
     this.bodies.forEach((b) => { if (!held.has(b)) this.kill(b); });

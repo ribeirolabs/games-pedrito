@@ -3,9 +3,9 @@ import { DEFAULT_SETTINGS, SETTINGS_RANGE, type Settings } from '@pedrito/rules'
 import { SETTING_LABELS } from './texts.ts';
 
 /** 0 or 1. */
-const YES_NO: ReadonlySet<keyof Settings> = new Set(['jokers', 'queen', 'powers']);
+const YES_NO: ReadonlySet<keyof Settings> = new Set(['queen', 'powers']);
 const GROUPS: readonly (readonly [string, readonly (keyof Settings)[]])[] = [
-  ['Cartas', ['seen', 'decks', 'jokers', 'queen', 'powers']],
+  ['Cartas', ['seen', 'decks', 'queen', 'powers']],
   ['Tempos', ['memorize', 'choose', 'turn', 'snap', 'expose', 'power', 'peek']],
   ['Pontos', ['snapPenalty', 'callPenalty', 'pointLimit']],
 ];

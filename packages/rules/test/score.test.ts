@@ -5,40 +5,38 @@ const round = (hands: string[], caller: number, queen = 0) =>
   scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, settings: { callPenalty: 10, queen } });
 const points = (...args: Parameters<typeof round>) => round(...args).players.map((p) => p?.points);
 
-test('one pack or two, with jokers or without', () => {
-  for (const [decks, jokers, size, different] of [[1, 0, 52, 52], [1, 1, 54, 54], [2, 0, 104, 52], [2, 1, 108, 54]] as const) {
-    const deck = deckFor({ decks, jokers });
-    expect([deck.length, new Set(deck).size]).toEqual([size, different]);
-    expect(deck.reduce((sum, c) => sum + pointsOf(c, { queen: 0 }), 0)).toBe(decks * (4 * (55 + 11 + 12) + 2 * 13));
+test('one pack or two', () => {
+  for (const decks of [1, 2]) {
+    const deck = deckFor({ decks });
+    expect([deck.length, new Set(deck).size]).toEqual([decks * 52, 52]);
+    expect(deck.reduce((sum, c) => sum + pointsOf(c, { queen: 0 }), 0)).toBe(decks * 4 * (55 + 11 + 12 + 10));
   }
   expect(deckFor(DEFAULT_SETTINGS)).toHaveLength(104);
 });
 
 test('the queen of spades is worth 0, or 12 like the others', () => {
-  expect(pointsOf('Qs', { queen: 1 })).toBe(0);
-  expect(pointsOf('Qs', { queen: 0 })).toBe(12);
-  for (const card of ['Qh', 'Qd', 'Qc'] as const) expect(pointsOf(card, { queen: 1 })).toBe(12);
+  expect(pointsOf('Qs', DEFAULT_SETTINGS)).toBe(0);
+  expect(pointsOf('Qs', { ...DEFAULT_SETTINGS, queen: 0 })).toBe(12);
+  for (const card of ['Qh', 'Qd', 'Qc'] as const) expect(pointsOf(card, DEFAULT_SETTINGS)).toBe(12);
   expect(matches('Qs', 'Qh')).toBe(true);
   expect(round(['Qs As', '2h'], 0, 1)).toMatchObject({ callerRight: true, players: [{ sum: 1 }, { sum: 2 }] });
   expect(DEFAULT_SETTINGS.queen).toBe(1);
 });
 
-test.each([['As', 1], ['2h', 2], ['9c', 9], ['Td', 10], ['Js', 11], ['Qh', 12], ['Ks', 13], ['Kc', 13], ['Kh', 0], ['Kd', 0], ['X1', 0], ['X2', 0]] as const)('%s is worth %i', (card, value) => {
-  expect(pointsOf(card, { queen: 1 })).toBe(value);
+test.each([['As', 1], ['2h', 2], ['9c', 9], ['Td', 10], ['Js', 11], ['Qh', 12], ['Ks', 10], ['Kc', 10], ['Kh', 10], ['Kd', 10]] as const)('%s is worth %i', (card, value) => {
+  expect(pointsOf(card, DEFAULT_SETTINGS)).toBe(value);
 });
 
 test('the quick discard goes by rank, not by points', () => {
   expect(matches('Kh', 'Ks')).toBe(true);
-  expect(matches('X1', 'X2')).toBe(true);
-  expect(matches('X1', 'Kh')).toBe(false);
   expect(matches('7h', '7s')).toBe(true);
   expect(matches('7h', '8h')).toBe(false);
 });
 
 describe('a round', () => {
-  test('a caller with the least scores 0, the others their own', () => expect(points(['As 2s', '5h', 'Ks'], 0)).toEqual([0, 5, 13]));
+  test('a caller with the least scores 0, the others their own', () => expect(points(['As 2s', '5h', 'Ks'], 0)).toEqual([0, 5, 10]));
   test('level is right too', () => expect(points(['5s', '5h'], 0)).toEqual([0, 5]));
-  test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'X1'], 0)).toEqual([16, 5, 0]));
+  test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'As'], 0)).toEqual([16, 5, 1]));
 });
 
 test('the lowest total wins, together when level', () => {
