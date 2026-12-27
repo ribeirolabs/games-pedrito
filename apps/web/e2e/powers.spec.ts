@@ -28,6 +28,33 @@ async function until(page: Page, rank: string): Promise<void> {
   throw new Error(`No ${rank} in 300 cards`);
 }
 
+test('one of your own that goes out in a swap can be used too', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/teste.html');
+  await page.getByRole('button', { name: 'Controlo todos' }).click();
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await start(page);
+  const mine = page.locator('.card[aria-label^="Sua carta"]'), status = page.locator('.status');
+  const uses = ['Veja uma carta sua', 'Veja a carta de alguém', 'Troque uma carta com alguém'];
+  await page.clock.fastForward(60_000); // nobody chose: the cards open
+  await page.clock.fastForward(11_000);
+  for (let i = 0; i < 80; i++) {
+    await page.clock.fastForward(3_300);
+    await page.getByRole('button', { name: 'Monte' }).click();
+    await page.clock.runFor(200);
+    await mine.nth(0).click();
+    const use = await status.innerText();
+    if (!uses.includes(use)) continue;
+    // A nervous second tap chooses nothing.
+    await mine.nth(0).dispatchEvent('pointerdown');
+    await page.clock.runFor(1_000);
+    await expect(status).toHaveText(use);
+    await expect(page.getByRole('button', { name: /^Não quero/ })).toBeVisible();
+    return;
+  }
+  throw new Error('No 7, 8 or 9 in 80 swaps');
+});
+
 test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.clock.install();

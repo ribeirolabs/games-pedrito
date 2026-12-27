@@ -22,7 +22,7 @@ export interface Settings {
   snap: number;
   /** How long a card is shown to everyone after a wrong quick discard. */
   expose: number;
-  /** 1: discarding a drawn 7, 8 or 9 does something. 0: they are cards like any other. */
+  /** 1: discarding a 7, 8 or 9 in your turn does something. 0: they are cards like any other. */
   powers: number;
   /** To choose what to do with a 7, 8 or 9. */
   power: number;

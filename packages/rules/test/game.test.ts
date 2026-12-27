@@ -552,11 +552,25 @@ describe('a discarded 7, 8 or 9', () => {
     expect(h.game).toMatchObject({ current: 1, looking: false });
   });
 
-  test('only for a drawn card that was discarded by hand', () => {
-    const swapped = table({ hands: ['7s 3s 4s 5s', '6h Jh Qh Kh'], top: 'Qs', next: 'Ah' }, { powers: 1 }).pass(3);
-    swapped.say(0, { type: 'draw' });
-    swapped.say(0, { type: 'swap', slot: 0 });
-    expect(swapped.game).toMatchObject({ current: 1, power: null });
+  test('one of your own that goes out for another card counts too', () => {
+    for (const rank of ['7', '8', '9']) for (const from of ['pile', 'discard']) {
+      const h = table({ hands: [`${rank}s 3s 4s 5s`, '6h Jh Qh Kh'], top: 'Qs', next: 'Ah' }, { powers: 1 }).pass(3);
+      if (from === 'pile') h.say(0, { type: 'draw' });
+      expect(h.say(0, from === 'pile' ? { type: 'swap', slot: 0 } : { type: 'take', slot: 0 })).toBe('done');
+      expect(h.game).toMatchObject({ current: 0, power: rank, window: null });
+      expect(h.view(1).snapOpen).toBe(false);
+      expect(h.say(0, { type: 'skip' })).toBe('done');
+      expect(h.view(1)).toMatchObject({ snapOpen: true, turn: { player: 1, power: null } });
+    }
+  });
+
+  test('not in a quick discard, a pair or out of time', () => {
+    const quick = table({ hands: ['2s 3s 4s 5s', '7s 6h 8h 8d'], top: '7h' }, { powers: 1 });
+    expect(quick.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    expect(quick.game).toMatchObject({ current: 0, power: null });
+    const pair = table({ hands: ['2s 3s 4s 5s', '7s 6h 8h 8d'], top: 'Qs' }, { powers: 1 });
+    expect(pair.say(1, { type: 'pair', slots: [2, 3] })).toBe('done');
+    expect(pair.game).toMatchObject({ current: 0, power: null });
     const late = table({ hands, top: 'Qs', next: '7h' }, { powers: 1 }).pass(3);
     late.say(0, { type: 'draw' });
     late.pass(40);

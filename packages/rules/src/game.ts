@@ -16,7 +16,7 @@ const GAME_VERSION = 9;
  */
 export type Phase = 'choose' | 'memorize' | 'turn' | 'reveal' | 'finished';
 
-/** What discarding a drawn card lets you do. 7: look at one of yours. 8: look at someone else's. 9: trade one of yours for someone else's, unseen. */
+/** What discarding one of these in your turn lets you do, drawn or from your hand. 7: look at one of yours. 8: look at someone else's. 9: trade one of yours for someone else's, unseen. */
 export type Power = '7' | '8' | '9';
 
 export interface Player {
@@ -366,7 +366,7 @@ function placed(g: Game, slot: number, from: 'pile' | 'discard', card: Card, env
   cover(g, player, slot);
   land(g, card, env);
   g.moves.push({ type: 'swapped', player, slot, from, card });
-  nextTurn(g, env);
+  useOrPass(g, card, env);
 }
 
 /** `byHand`: they chose to, so a 7, 8 or 9 can be used. */
@@ -375,8 +375,14 @@ function discardDrawn(g: Game, env: Env, byHand = false): void {
   g.drawn = null;
   land(g, card, env);
   g.moves.push({ type: 'discarded', player: g.current, card });
+  if (byHand) useOrPass(g, card, env);
+  else nextTurn(g, env);
+}
+
+/** `current` put `card` on the discard pile as their play, whether they had just drawn it or it was one of theirs. */
+function useOrPass(g: Game, card: Card, env: Env): void {
   const rank = rankOf(card);
-  if (byHand && g.settings.powers && (rank === '7' || rank === '8' || rank === '9')) {
+  if (g.settings.powers && (rank === '7' || rank === '8' || rank === '9')) {
     g.power = rank;
     g.window = null;
     g.deadline = env.now + (g.players[g.current]!.present ? g.settings.power : AWAY_SECONDS) * SECOND;
