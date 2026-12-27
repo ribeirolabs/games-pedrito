@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@pedrito/rules": "workspace:*",
-    "@ribeirolabs/multiplayer": "https://github.com/ribeirolabs/multiplayer/releases/download/v0.1.1/ribeirolabs-multiplayer-0.1.1.tgz",
+    "@ribeirolabs/multiplayer": "^0.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
