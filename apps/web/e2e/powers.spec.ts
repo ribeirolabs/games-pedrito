@@ -1,9 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 
+async function start(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.clock.runFor(10_200);
+}
+
 /** Plays on, discarding every drawn card, until the 7, 8 or 9 turns up. */
 async function until(page: Page, rank: string): Promise<void> {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  for (let i = 0; i < 60; i++) {
+  for (let i = 1; i < 300; i++) {
+    // Now and then all four are in the players' hands and never come: deal again.
+    if (i % 40 === 0) {
+      await page.getByText('Opções').click();
+      await button('Encerrar partida').click();
+      await start(page);
+    }
     await page.clock.runFor(3_300);
     await page.getByRole('button', { name: 'Monte' }).click();
     const drawn = await page.locator('.drawn .card b').textContent();
@@ -11,7 +22,7 @@ async function until(page: Page, rank: string): Promise<void> {
     if (drawn === rank) return;
     if (await button('Pular').count()) await button('Pular').click();
   }
-  throw new Error(`No ${rank} in 60 cards`);
+  throw new Error(`No ${rank} in 300 cards`);
 }
 
 test('a 7, an 8 and a 9 on a small phone with six players', async ({ page }) => {
@@ -19,8 +30,7 @@ test('a 7, an 8 and a 9 on a small phone with six players', async ({ page }) => 
   await page.clock.install();
   await page.goto('/teste.html');
   await page.getByRole('button', { name: '6', exact: true }).click();
-  await page.getByRole('button', { name: 'Começar' }).click();
-  await page.clock.runFor(10_200);
+  await start(page);
   const mine = page.locator('.mine .card'), theirs = page.locator('.player .card'), up = page.locator('.player .up, .mine .up'), said = page.locator('.said');
   for (const rank of ['7', '8']) {
     await until(page, rank);
