@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Mesa do Pedrito</title>
+<meta name="claude:search" content="Protótipo jogável de uma mesa de cartas de memória, no estilo dos aplicativos de pôquer. A pessoa joga contra o computador: compra, troca, descarta na corrida e chama Pedrito. Mesa de feltro iluminada, cartas em 3D, som e música. Parecido com Cabo e Cambio.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
+<link rel="stylesheet" href="mesa.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="s" viewBox="0 0 100 100"><path d="M50 4C43 22 10 38 10 63c0 13 10 21 21 21 6 0 11-2 15-7-1 9-5 15-12 19h32c-7-4-11-10-12-19 4 5 9 7 15 7 11 0 21-8 21-21C90 38 57 22 50 4z"/></symbol>
+  <symbol id="h" viewBox="0 0 100 100"><path d="M50 94C38 78 7 58 7 33 7 18 18 8 30 8c9 0 16 5 20 14C54 13 61 8 70 8c12 0 23 10 23 25 0 25-31 45-43 61z"/></symbol>
+  <symbol id="d" viewBox="0 0 100 100"><path d="M50 3c9 17 20 32 35 47-15 15-26 30-35 47-9-17-20-32-35-47C30 35 41 20 50 3z"/></symbol>
+  <symbol id="c" viewBox="0 0 100 100"><path d="M50 5a21 21 0 0 0-17 33 22 22 0 1 0 12 37c0 9-4 16-11 21h32c-7-5-11-12-11-21a22 22 0 1 0 12-37A21 21 0 0 0 50 5z"/></symbol>
+</defs></svg>
+<main id="game">
+  <div id="room"></div>
+  <div id="world">
+    <div id="table"><div id="felt"><span id="logo">Pedrito</span></div></div>
+    <svg id="rim" aria-hidden="true"><rect/><rect/></svg>
+    <div id="stack" class="stack" role="button" aria-label="Monte"><i></i><i></i><i></i><i></i><div class="back"></div><b></b></div>
+    <div id="dark"></div>
+    <div id="ring"></div>
+    <div id="cards"></div>
+    <div id="plates"></div>
+  </div>
+  <canvas id="fx"></canvas>
+  <div id="said" aria-live="polite"></div>
+  <div id="prompt" role="status"><b></b><span></span></div>
+  <div id="act"></div>
+  <button id="menu" type="button" class="ico" aria-label="Momentos e ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="mute" type="button" class="ico" aria-label="Som"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+  <div id="slam"></div>
+  <div id="sheet" hidden></div>
+  <div id="intro"><h1>Pedrito</h1><p>Uma rodada de verdade contra o computador. Melhor com som.</p><button type="button" class="b red" id="go">Jogar</button></div>
+</main>
+<script src="som.js"></script>
+<script src="mesa.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b0d10;overscroll-behavior:none}
+body{font:500 14px/1.2 Rubik,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #ffe28a;outline-offset:3px}
+#game{position:fixed;inset:0;overflow:hidden;touch-action:none;--gold:#ffd466;--red:#f0283c}
+#world,#cards,#plates,#room,#dark,#fx{position:absolute;inset:0}
+#world{will-change:transform}
+#fx{width:100%;height:100%;pointer-events:none;z-index:40}
+#cards{z-index:5}#plates{z-index:6;pointer-events:none}
+#room{background:radial-gradient(70% 34% at 50% 0,#5a2a1c88,#0000),radial-gradient(60% 30% at 0 74%,#1d5a6b55,#0000),radial-gradient(60% 30% at 100% 78%,#7a1f2f55,#0000),linear-gradient(#17120f,#0b0d10 60%,#08090b)}
+
+/* mesa: trilho de couro, friso de metal, feltro com luz */
+#table{position:absolute;background:linear-gradient(#4a3a34,#1f1815 12%,#120e0c 50%,#1c1512 88%,#33261f);box-shadow:0 0 0 1px #000,inset 0 2px 2px #ffffff38,inset 0 -3px 5px #000c,0 26px 50px 6px #000d}
+#table::before{content:"";position:absolute;inset:3px;border-radius:inherit;border:1px dashed #c9a08233}
+#felt{position:absolute;overflow:hidden;box-shadow:0 0 0 2px #0a0706,0 0 0 3px #d8ab6a,0 0 0 4px #3f2a12,inset 0 6px 24px 6px #000a,inset 0 0 90px #0009;background-color:#0b6153}
+#felt::after{content:"";position:absolute;inset:0;background:radial-gradient(75% 48% at 50% 40%,#7dffd13d,#0000 70%),radial-gradient(120% 85% at 50% 42%,#0000 45%,#00100dcc)}
+#logo{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:italic 900 min(17vw,120px)/1 Rubik;letter-spacing:-.05em;color:#07473d66;text-shadow:0 1px 0 #ffffff17}
+#rim{position:absolute;overflow:visible;pointer-events:none}
+#rim rect{fill:none;stroke:var(--led);stroke-width:2.5;transition:stroke .4s}
+#rim rect:first-child{stroke-width:11;opacity:.3;filter:blur(5px)}
+#game{--led:#ffb765}
+#game.mine{--led:#ffe08a}#game.snap{--led:#ff3148}#game.dim{--led:#ffd466}
+#game.mine #rim rect:first-child,#game.snap #rim rect:first-child{opacity:.85;stroke-width:15}
+#dark{background:radial-gradient(90% 60% at 50% 45%,#0000 30%,#000b);opacity:0;transition:opacity .5s;pointer-events:none;z-index:4}
+#game.dim #dark{opacity:1}
+
+/* cartas: 120 x 168, o tamanho na mesa vem da escala */
+.card{position:absolute;left:-60px;top:-84px;width:120px;height:168px;will-change:transform;transform-style:preserve-3d}
+.card .f,.back{position:absolute;inset:0;border-radius:11px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card .sh{position:absolute;inset:2px;border-radius:12px;background:#000;opacity:.42;filter:blur(5px);transform:translate(0,5px)}
+.card .face{transform:rotateY(180deg);background:linear-gradient(155deg,#fff 30%,#e9edf2);box-shadow:inset 0 0 0 1px #0002,inset 0 -3px 0 #c6ccd4;color:var(--c);overflow:hidden}
+.face b{position:absolute;left:8px;top:2px;font:800 74px/1 Rubik;letter-spacing:-.06em}
+.face.ten b{letter-spacing:-.13em;left:3px}
+.face svg{position:absolute;fill:currentColor}
+.face .a{right:9px;bottom:10px;width:76px;height:76px}
+.face .z{left:12px;top:78px;width:28px;height:28px}
+.face.joker{background:linear-gradient(150deg,#ffe58f,#ff9d3c 45%,#e8365f);color:#fff}.face.joker i{position:absolute;inset:16px 0 auto;text-align:center;font:italic 900 88px/1 Rubik;text-shadow:0 4px 0 #a51f3d}.face.joker em{position:absolute;inset:auto 0 16px;text-align:center;font:800 23px/1 Rubik}
+.back{background:var(--back) center/100% 100%;box-shadow:inset 0 0 0 1px #0005,inset 0 -3px 0 #0004}
+.card .glow{position:absolute;inset:-5px;border-radius:15px;opacity:0;transition:opacity .18s;box-shadow:0 0 0 4px var(--gold),0 0 24px 7px #ffc23fb0}
+.card.pick{cursor:pointer}.card.pick .glow{opacity:.75}.card.sel .glow{opacity:1;box-shadow:0 0 0 7px #fff,0 0 30px 10px #7fe9ff}.card.bad .glow{opacity:1;box-shadow:0 0 0 7px var(--red),0 0 34px 12px #ff2b40}
+.card.hot .glow{opacity:1;box-shadow:0 0 0 6px var(--red),0 0 34px 12px #ff2b40}
+.hole{position:absolute;left:-60px;top:-84px;width:120px;height:168px;border-radius:13px;background:#00251f66;box-shadow:inset 0 4px 10px #0009,0 1px 0 #ffffff24;border:2px solid #ffffff1c}
+.stack{position:absolute;left:-60px;top:-84px;width:120px;height:168px;z-index:3}
+.stack i{position:absolute;inset:0;border-radius:11px;background:#e9e3da;box-shadow:0 1px 0 #7d746a}
+.stack i:nth-child(1){transform:translateY(12px);box-shadow:0 1px 0 #7d746a,0 12px 14px 2px #000a}.stack i:nth-child(2){transform:translateY(9px)}.stack i:nth-child(3){transform:translateY(6px)}.stack i:nth-child(4){transform:translateY(3px)}
+.stack b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:64px;padding:9px 10px;border-radius:30px;background:#0b0d10e8;text-align:center;font:800 32px/1 Rubik;box-shadow:0 0 0 2px #ffffff40}
+.stack.pick{cursor:pointer}.stack.pick .back{box-shadow:0 0 0 5px var(--gold),0 0 30px 9px #ffc23fb0}
+#ring{position:absolute;left:-80px;top:-104px;width:160px;height:208px;border-radius:26px;z-index:4;opacity:0;padding:9px;background:conic-gradient(var(--red) calc(var(--p,1)*1turn),#0006 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+#game.snap #ring{opacity:1}
+
+/* plaquinhas */
+.plate{position:absolute;left:0;top:0;height:var(--h);width:var(--w);margin:calc(var(--h)/-2) 0 0 calc(var(--w)/-2);border-radius:99px;padding:2px;background:linear-gradient(#6d625a,#241e1b);box-shadow:0 3px 7px #000a;font-size:calc(var(--h)*.49)}
+.plate.on{background:conic-gradient(var(--gold) calc(var(--p,1)*1turn),#57431a 0);box-shadow:0 0 16px 3px #ffc64a99,0 3px 7px #000a}
+.plate div{height:100%;border-radius:99px;display:flex;align-items:center;justify-content:space-between;gap:4px;background:linear-gradient(#2c2725,#100e0d);padding:0 3px 0 calc(var(--h)*.32);overflow:hidden}
+.plate span{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plate b{font-weight:800;color:#1b1204;background:linear-gradient(#ffe39a,#e5a83a);border-radius:99px;min-width:calc(var(--h)*.9);height:calc(100% - 6px);display:grid;place-items:center;padding:0 calc(var(--h)*.14);font-variant-numeric:tabular-nums}
+.plate.sum b{background:linear-gradient(#fff,#cfd5dc)}
+.plate em{position:absolute;left:50%;top:calc(100% - 7px);transform:translateX(-50%);white-space:nowrap;font:700 12px/1 Rubik;background:#565d66;border-radius:9px;padding:3px 7px}
+.plate.off div{filter:grayscale(1) brightness(.72)}.plate.call{background:linear-gradient(#ff8b96,#a30d20);box-shadow:0 0 18px 4px #ff2b40aa}.plate.call em{background:var(--red)}
+.plate.low{background:linear-gradient(#fff3c0,#e2a02b);box-shadow:0 0 22px 6px #ffc64ab0}
+
+/* textos e botões */
+#said{position:absolute;z-index:30;left:52px;right:52px;top:calc(env(safe-area-inset-top,0px) + 7px);height:32px;display:grid;place-items:center;pointer-events:none}
+#said span{background:#0009;border-radius:99px;padding:8px 14px;font-size:13px;line-height:1.1;text-align:center;box-shadow:inset 0 0 0 1px #ffffff1f}
+#prompt{position:absolute;z-index:30;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 5px #000;display:flex;flex-direction:column;gap:1px;transform:translateY(-50%)}
+#prompt b{font:italic 900 19px/1.05 Rubik}#prompt span{font-size:13px}
+#game.mine #prompt b{color:var(--gold)}#game.snap #prompt b{color:#ff6172}
+#act{position:absolute;z-index:32;display:flex;gap:10px;justify-content:center}
+.b{flex:1;max-width:330px;min-height:50px;border-radius:15px;font:800 17px/1.05 Rubik;padding:0 12px;color:#fff;background:linear-gradient(#59616c,#333942);box-shadow:inset 0 2px 1px #fff5,inset 0 -2px 3px #0005,0 5px 0 #1c2026,0 9px 14px #0009;transition:transform .07s,box-shadow .07s,filter .2s;text-shadow:0 1px 2px #0007}
+.b.red{background:linear-gradient(#ff5a68,#d30f27 70%);box-shadow:inset 0 2px 1px #fff9,inset 0 -2px 3px #0005,0 5px 0 #7c0716,0 9px 18px #f0283c66;font-style:italic;font-weight:900;font-size:20px}
+.b.gold{background:linear-gradient(#ffe48e,#eda422 75%);box-shadow:inset 0 2px 1px #fffc,0 5px 0 #8f5a07,0 9px 18px #ffb72b55;color:#2a1700;text-shadow:none}
+.b:active{transform:translateY(4px);box-shadow:inset 0 2px 3px #0006,0 1px 0 #111}
+.b:disabled{filter:grayscale(.85) brightness(.55);cursor:default;transform:none}
+.ico{position:absolute;z-index:33;top:calc(env(safe-area-inset-top,0px) + 1px);width:44px;height:44px;display:grid;place-items:center}
+.ico svg{width:26px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 2px #000)}
+#menu{left:5px}#mute{right:5px}#mute.off{opacity:.4}
+
+/* impacto */
+#slam{position:absolute;z-index:45;inset:0;display:grid;place-content:center;justify-items:center;pointer-events:none;text-align:center}
+#slam strong{font:italic 900 min(23vw,170px)/.95 Rubik;letter-spacing:-.055em;padding:.1em .15em;background:linear-gradient(#fff 22%,#ffe08a 48%,#ff9d2e 52%,#ffd466 80%);-webkit-background-clip:text;background-clip:text;color:#0000;filter:drop-shadow(0 .045em 0 #a30d20) drop-shadow(0 .05em 0 #5c0510) drop-shadow(0 .12em .1em #000b)}
+#slam span{font:italic 900 min(6.4vw,40px)/1 Rubik;background:var(--red);padding:.4em .9em;border-radius:.4em;transform:rotate(-2deg);box-shadow:0 5px 0 #7c0716}
+.pop{position:absolute;z-index:42;left:0;top:0;pointer-events:none;font:italic 900 30px/1 Rubik;white-space:nowrap;-webkit-text-stroke:6px #0b0d10;paint-order:stroke fill}
+.pop.gold{color:var(--gold)}.pop.red{color:#ff5063}
+
+#intro{position:absolute;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;background:radial-gradient(#0008,#000d);padding:24px;transition:opacity .4s}
+#intro h1{font:italic 900 min(23vw,150px)/1 Rubik;letter-spacing:-.055em;filter:drop-shadow(0 6px 0 #a30d20) drop-shadow(0 12px 14px #000);color:#fff}
+#intro p{font-size:17px;max-width:28ch}#intro .b{min-width:220px;min-height:60px;font-size:25px}
+#sheet{position:absolute;inset:0;z-index:55;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#sheet>div{width:100%;max-width:560px;max-height:92%;overflow:auto;touch-action:pan-y;background:linear-gradient(#2b2624,#15110f);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 #ffffff40}
+#sheet h2{font:italic 900 21px/1 Rubik;margin:4px 0 10px}#sheet h2:not(:first-child){margin-top:18px}
+#sheet section{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sheet section.n{grid-template-columns:repeat(5,1fr)}
+#sheet section button{min-height:46px;border-radius:11px;background:#fff1;font-weight:700;font-size:15px;padding:4px 8px;box-shadow:inset 0 0 0 1px #fff2}#sheet section button[aria-pressed=true]{background:var(--gold);color:#2a1700}
+#sheet .x{width:100%;max-width:none;margin-top:18px}
