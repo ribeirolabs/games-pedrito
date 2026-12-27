@@ -32,7 +32,7 @@ const EYE = '<svg viewBox="0 0 48 48" role="img" aria-label="vendo uma carta"><p
 
 const HTML = `
   <div class="world">
-    <div class="felt"><b>Pedrito</b><i></i></div>
+    <div class="felt"><b>Pedrito<small></small></b><i></i></div>
     <button type="button" class="stack"><i></i><i></i><i></i><i></i><span class="back"></span><b></b></button>
     <div class="dark"></div><div class="ring"></div>
     <div class="holes"></div><div class="cards"></div><div class="plates"></div>
@@ -523,7 +523,13 @@ export class Scene {
     const { l } = this;
     this.root.classList.toggle('big', l.big);
     this.at.actions.style.bottom = `${(parseFloat(style.paddingBottom) || 0) + (l.big ? 14 : 9)}px`;
-    this.at.felt.querySelector('b')!.style.top = `${l.wide ? l.prompt - 60 : l.discard.y}px`;
+// Printed on the felt where the table is empty. Extra cards at the sides just lie on it.
+    const print = this.at.felt.querySelector('b')!, [first, second] = l.seats, { style: at } = print;
+    if (first && second && first.x === second.x) {
+      const from = second.y, to = l.discard.y - l.discard.w * .75, gap = l.width - 2 * (Math.max(first.x, l.plateWidth / 2 + 3) + l.plateWidth / 2);
+      Object.assign(at, { top: `${(from + to) / 2}px`, fontSize: `${Math.min(gap / 3.9, (to - from) * .4)}px` });
+    } else Object.assign(at, { top: `${l.wide ? l.prompt - 60 : l.discard.y}px`, fontSize: '' });
+    print.classList.toggle('open', at.fontSize !== '');
   }
   private shape = '';
 
@@ -594,6 +600,7 @@ export class Scene {
       return e;
     }));
     this.root.dataset.phase = v.phase;
+    this.at.felt.querySelector('small')!.textContent = `Rodada ${v.round}`;
     this.root.classList.toggle('peeking', !!this.peeked);
     this.phase = this.standing();
     this.drawPlates(players, others, focus);

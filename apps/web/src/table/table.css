@@ -18,6 +18,9 @@
 .felt i { opacity: 0; transition: opacity .4s; background: radial-gradient(80% 48% at 50% 62%, #ffe08a3d, #0000 75%); }
 .table.mine .felt i { opacity: 1; }
 .felt b { position: absolute; left: 50%; transform: translate(-50%, -50%); font-size: min(17vw, 120px); font-style: italic; font-weight: 900; line-height: 1; letter-spacing: -.05em; color: #07473d66; text-shadow: 0 1px 0 #ffffff17; }
+.felt b small { display: none; }
+.felt .open { margin-top: 24px; color: #05463bd9; text-shadow: 0 1px 0 #ffffff24; text-align: center; transform: translate(-50%, -50%) rotate(-5deg); }
+.felt .open small { display: block; margin-top: .3em; font-size: max(13px, .27em); font-style: normal; font-weight: 700; letter-spacing: 0; color: #04382f; }
 .table .dark { z-index: 4; opacity: 0; transition: opacity .5s; background: radial-gradient(90% 60% at 50% 45%, #0000 30%, #000b); }
 .table.dim .dark { opacity: 1; }
 
