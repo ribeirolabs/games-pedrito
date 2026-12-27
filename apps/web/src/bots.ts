@@ -96,7 +96,7 @@ export class Bot {
   /** Two of a kind, as far as they remember. */
   pair(): Action | null {
     const v = this.last!, own = this.places(this.seat);
-    if (v.phase !== 'turn' || own.length < 4) return null;
+    if (v.phase !== 'turn' || v.turn?.power || v.turn?.looking || own.length < 4) return null;
     for (const a of own) for (const b of own) {
       const one = this.card(this.seat, a.slot), other = this.card(this.seat, b.slot);
       if (a.slot < b.slot && one && other && matches(one, other)) return { type: 'pair', round: v.round, slots: [a.slot, b.slot] };
@@ -107,7 +107,7 @@ export class Bot {
   /** What to do now that it is their turn. */
   play(): Action | null {
     const v = this.last!, { turn, discard } = v;
-    if (v.phase !== 'turn' || turn?.player !== this.seat) return null;
+    if (v.phase !== 'turn' || turn?.player !== this.seat || turn.looking) return null;
     if (turn.power) return this.use(turn.id);
     const worst = this.worst(), others = v.players.flatMap((p, i) => (i === this.seat || p.out ? [] : [i]));
 
@@ -165,7 +165,7 @@ export class Bots {
     if (v.phase !== 'turn' || !turn) return;
     if (v.snapOpen && discard) this.once(bot, `quick ${discard.id}`, 1_000, 2_800, () => (this.views.get(bot.seat)!.discard?.id === discard.id ? bot.quick() : null));
     this.once(bot, `pair ${turn.id}`, 1_500, 5_000, () => bot.pair());
-    if (turn.player === bot.seat) this.turn(bot);
+    if (turn.player === bot.seat && !turn.looking) this.turn(bot);
   }
 
   private static stage({ turn }: GameView): string { return `turn ${turn?.id} ${turn?.drew} ${turn?.power}`; }

@@ -31,7 +31,7 @@ export interface GameView {
   /** A quick discard is possible on that card. */
   snapOpen: boolean;
   /** In `turn` only. `from`: when the player may draw or take, server time in ms. */
-  turn: { id: number; player: number; from: number | null; /** Has drawn and is deciding. */ drew: boolean; /** Has discarded this one and may use it. */ power: Power | null } | null;
+  turn: { id: number; player: number; from: number | null; /** Has drawn and is deciding. */ drew: boolean; /** Has discarded this one and may use it. */ power: Power | null; /** Is seeing the card. Nobody else can do anything, as with `power`. */ looking: boolean } | null;
   /** What you drew. Never anyone else's. */
   drawn: Card | null;
   /** Server time, ms. */
@@ -64,7 +64,7 @@ export function viewFor(g: Game, you: number): GameView {
     canDraw: canDraw(g),
     discard: top ? { id: g.discardId, card: top } : null,
     snapOpen: g.window !== null,
-    turn: playing ? { id: g.turn, player: g.current, from: g.window?.until ?? null, drew: g.drawn !== null, power: g.power } : null,
+    turn: playing ? { id: g.turn, player: g.current, from: g.window?.until ?? null, drew: g.drawn !== null, power: g.power, looking: g.looking } : null,
     drawn: playing && g.current === you ? g.drawn : null,
     deadline: g.deadline,
     result: g.result,

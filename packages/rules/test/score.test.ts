@@ -9,21 +9,21 @@ test('one pack or two', () => {
   for (const decks of [1, 2]) {
     const deck = deckFor({ decks });
     expect([deck.length, new Set(deck).size]).toEqual([decks * 52, 52]);
-    expect(deck.reduce((sum, c) => sum + pointsOf(c, { queen: 0 }), 0)).toBe(decks * 4 * (55 + 11 + 12 + 10));
+    expect(deck.reduce((sum, c) => sum + pointsOf(c, { queen: 0 }), 0)).toBe(decks * 4 * (45 + 4 * 10));
   }
   expect(deckFor(DEFAULT_SETTINGS)).toHaveLength(104);
 });
 
-test('the queen of spades is worth 0, or 12 like the others', () => {
+test('the queen of spades is worth 0, or 10 like the others', () => {
   expect(pointsOf('Qs', DEFAULT_SETTINGS)).toBe(0);
-  expect(pointsOf('Qs', { ...DEFAULT_SETTINGS, queen: 0 })).toBe(12);
-  for (const card of ['Qh', 'Qd', 'Qc'] as const) expect(pointsOf(card, DEFAULT_SETTINGS)).toBe(12);
+  expect(pointsOf('Qs', { ...DEFAULT_SETTINGS, queen: 0 })).toBe(10);
+  for (const card of ['Qh', 'Qd', 'Qc'] as const) expect(pointsOf(card, DEFAULT_SETTINGS)).toBe(10);
   expect(matches('Qs', 'Qh')).toBe(true);
   expect(round(['Qs As', '2h'], 0, 1)).toMatchObject({ callerRight: true, players: [{ sum: 1 }, { sum: 2 }] });
   expect(DEFAULT_SETTINGS.queen).toBe(1);
 });
 
-test.each([['As', 1], ['2h', 2], ['9c', 9], ['Td', 10], ['Js', 11], ['Qh', 12], ['Ks', 10], ['Kc', 10], ['Kh', 10], ['Kd', 10]] as const)('%s is worth %i', (card, value) => {
+test.each([['As', 1], ['2h', 2], ['9c', 9], ['Td', 10], ['Js', 10], ['Qh', 10], ['Ks', 10], ['Kc', 10], ['Kh', 10], ['Kd', 10]] as const)('%s is worth %i', (card, value) => {
   expect(pointsOf(card, DEFAULT_SETTINGS)).toBe(value);
 });
 

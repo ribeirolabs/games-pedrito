@@ -65,13 +65,13 @@ Podem mudar conforme os testes.
 
 - O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, a não ser que alguém já tenha acertado.
 - A carta de um descarte rápido não abre outro.
-- São 2 baralhos sem curingas, a dama de espadas vale 0 (as outras, 12), todo rei vale 10 (o valete, 11) e cada um vê só 2 das suas 4 cartas no início e escolhe quais. Elas abrem quando todos escolheram; quem não escolhe a tempo vê as de baixo, mais perto do jogador. Só os valores do rei e do valete e a falta de curinga não mudam no lobby.
+- São 2 baralhos sem curingas, a dama de espadas vale 0 (as outras, 10), valete e rei valem 10 e cada um vê só 2 das suas 4 cartas no início e escolhe quais. Elas abrem quando todos escolheram; quem não escolhe a tempo vê as de baixo, mais perto do jogador. Só o valor de valete, dama e rei e a falta de curinga não mudam no lobby.
 - Rei combina com rei e dama com dama, de qualquer naipe.
 - Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas.
 - No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Só o primeiro descarte certo vale para cada carta.
 - Dá para descartar um par (duas cartas suas de mesmo valor) a qualquer momento da rodada, na sua vez ou fora dela, e sem depender da carta do descarte. Não há limite de pares por vez, e o par não gasta a sua jogada. O par vai para baixo da carta do descarte: não abre descarte rápido nem atrapalha um que esteja aberto.
 - Ninguém fica com menos de 2 cartas. A tentativa é bloqueada, sem penalidade e sem revelar nada. A rodada só acaba com Pedrito.
-- Cartas especiais: descartar a carta comprada, se for 7, deixa ver uma carta sua; 8, uma de outro jogador; 9, trocar uma sua com a de outro, sem ninguém ver. Só vale para a carta comprada e descartada pela própria pessoa, não numa troca, no descarte rápido, num par ou por tempo esgotado. É opcional. O descarte rápido abre enquanto isso, e a vez passa quando o efeito é usado ou pulado.
+- Cartas especiais: descartar a carta comprada, se for 7, deixa ver uma carta sua; 8, uma de outro jogador; 9, trocar uma sua com a de outro, sem ninguém ver. Só vale para a carta comprada e descartada pela própria pessoa, não numa troca, no descarte rápido, num par ou por tempo esgotado. É opcional. Enquanto a pessoa escolhe e olha, a mesa fica parada: ninguém joga, nem descarte rápido nem par. A vez passa quando ela termina de olhar, troca ou pula, e só aí abre o descarte rápido daquela carta.
 - A primeira carta virada também vale para descarte rápido.
 - A carta extra vai para o primeiro lugar vazio, ou para um novo no fim.
 - Sem carta para comprar, o erro não custa nada.

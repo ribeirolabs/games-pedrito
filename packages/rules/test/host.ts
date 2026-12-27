@@ -126,7 +126,7 @@ export class Host {
   }
 }
 
-/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack, a queen of spades worth 12,
+/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack, a queen of spades worth 10,
  * all four cards seen at the start, and a 7, 8 or 9 that does nothing, unless `settings` says otherwise. */
 export function table(setup: { hands: string[]; top: string; next?: string }, settings: Partial<Settings> = {}): Host {
   for (let seed = 1; ; seed++) {
