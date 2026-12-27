@@ -55,7 +55,7 @@ Aqui um jogador é só um número. A sala avisa quando ele fica ausente, volta o
 
 ## Configurações do lobby
 
-Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): tempo para decorar, por jogada, do descarte rápido e da carta errada à mostra; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
+Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): tempo para decorar, por jogada, do descarte rápido da carta errada à mostra e das cartas especiais; cartas especiais ligadas ou não; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
 
 ## Decisões que as regras deixavam em aberto
 
@@ -68,6 +68,7 @@ Podem mudar conforme os testes.
 - No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Só o primeiro descarte certo vale para cada carta.
 - Fora da vez, dá para descartar um par (duas cartas suas de mesmo valor), a qualquer momento e sem depender da carta do descarte. Não há limite de pares por vez. O par vai para baixo da carta do descarte: não abre descarte rápido nem atrapalha um que esteja aberto.
 - Ninguém fica com menos de 2 cartas. A tentativa é bloqueada, sem penalidade e sem revelar nada. A rodada só acaba com Pedrito.
+- Cartas especiais: descartar a carta comprada, se for 7, deixa ver uma carta sua; 8, uma de outro jogador; 9, trocar uma sua com a de outro, sem ninguém ver. Só vale para a carta comprada e descartada pela própria pessoa, não numa troca, no descarte rápido, num par ou por tempo esgotado. É opcional. O descarte rápido abre enquanto isso, e a vez passa quando o efeito é usado ou pulado.
 - A primeira carta virada também vale para descarte rápido.
 - A carta extra vai para o primeiro lugar vazio, ou para um novo no fim.
 - Sem carta para comprar, o erro não custa nada.

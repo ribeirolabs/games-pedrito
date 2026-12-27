@@ -46,6 +46,7 @@ test('a card that lands between the two taps costs nothing', async ({ browser })
   const [ana, beto] = (await room(browser, ['Ana', 'Beto'])) as [Player, Player];
   await ana.set('Tempo para decorar', '3s');
   await ana.set('Espera do descarte rápido', '0s');
+  await ana.set('Cartas especiais', 'Não');
   await ana.button('Começar').click();
   await expect.poll(() => ana.view?.phase).toBe('turn');
   const [now, other] = ana.view!.turn!.player === 0 ? [ana, beto] : [beto, ana];

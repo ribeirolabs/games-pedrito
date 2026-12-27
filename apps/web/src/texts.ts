@@ -34,6 +34,9 @@ export function movesText(moves: readonly Move[], nameOf: (player: number) => st
       case 'snapped': return `${nameOf(m.player)} ${m.slots.length === 2 ? 'descartou um par no descarte rápido' : 'acertou o descarte rápido'}`;
       case 'paired': return `${nameOf(m.player)} descartou um par de ${pairName(m.cards[0]!)}`;
       case 'missed': return `${nameOf(m.player)} errou${m.extra.length ? ` e comprou ${m.extra.length === 1 ? 'uma carta' : `${m.extra.length} cartas`}` : ''}`;
+      case 'peeked': return m.target === m.player ? `${nameOf(m.player)} viu uma carta sua` : `${nameOf(m.player)} viu uma carta de ${nameOf(m.target)}`;
+      case 'traded': return `${nameOf(m.player)} trocou uma carta com ${nameOf(m.target)}`;
+      case 'skipped': return `${nameOf(m.player)} não usou a carta especial`;
       case 'called': return `${nameOf(m.player)} chamou Pedrito!`;
       case 'passed': return `${nameOf(m.player)} passou a vez`;
       case 'left': return `${nameOf(m.player)} saiu da partida`;
@@ -49,6 +52,9 @@ export const SETTING_LABELS = {
   turn: ['Tempo por jogada', 's'],
   snap: ['Espera do descarte rápido', 's'],
   expose: ['Carta errada à mostra', 's'],
+  powers: ['Cartas especiais (7, 8 e 9)', ''],
+  power: ['Tempo para usar a especial', 's'],
+  peek: ['Tempo vendo a carta', 's'],
   snapPenalty: ['Cartas extras por erro', ''],
   callPenalty: ['Penalidade do Pedrito errado', ' pts'],
   pointLimit: ['Limite de pontos', ' pts'],

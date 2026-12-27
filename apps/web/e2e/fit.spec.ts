@@ -25,6 +25,9 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
     await fits();
     await page.screenshot({ path: `test-results/${name}-${count}.png` });
     await page.getByRole('button', { name: 'Descartar a comprada' }).click();
+    await fits();
+    const skip = page.getByRole('button', { name: 'Pular' });
+    if (await skip.count()) await skip.click();
     await page.clock.runFor(3_300);
     await page.getByRole('button', { name: 'Pedrito!' }).click();
     await page.getByRole('button', { name: 'Confirmar Pedrito!' }).click();

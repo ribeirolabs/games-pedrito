@@ -14,6 +14,12 @@ export interface Settings {
   snap: number;
   /** How long a card is shown to everyone after a wrong quick discard. */
   expose: number;
+  /** 1: discarding a drawn 7, 8 or 9 does something. 0: they are cards like any other. */
+  powers: number;
+  /** To choose what to do with a 7, 8 or 9. */
+  power: number;
+  /** How long you see a card that a 7 or 8 showed you. */
+  peek: number;
   /** Cards drawn after a wrong quick discard. */
   snapPenalty: number;
   /** Points on top of their own for someone who called Pedrito and was wrong. */
@@ -22,7 +28,7 @@ export interface Settings {
   pointLimit: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { memorize: 10, turn: 30, snap: 3, expose: 3, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
+export const DEFAULT_SETTINGS: Settings = { memorize: 10, turn: 30, snap: 3, expose: 3, powers: 1, power: 15, peek: 5, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
 
 /** Any whole number of steps from `min` to `max`. The lobby draws its controls from this. */
 export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max: number; step: number }>> = {
@@ -30,6 +36,9 @@ export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max:
   turn: { min: 10, max: 120, step: 5 },
   snap: { min: 0, max: 10, step: 1 },
   expose: { min: 1, max: 10, step: 1 },
+  powers: { min: 0, max: 1, step: 1 },
+  power: { min: 5, max: 60, step: 5 },
+  peek: { min: 1, max: 15, step: 1 },
   snapPenalty: { min: 0, max: 3, step: 1 },
   callPenalty: { min: 0, max: 50, step: 5 },
   pointLimit: { min: 10, max: 300, step: 10 },

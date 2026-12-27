@@ -10,7 +10,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
   await expect(players[1]!.button('Começar')).toHaveCount(0);
   await host.button('Começar').click();
 
-  let races = 0, snaps = 0, seen = -1, round = 0, turns = 0;
+  let races = 0, snaps = 0, seen = -1, round = 0, turns = 0, powers = 0;
   const until = Date.now() + 100_000;
   while (host.view?.phase !== 'finished') {
     expect(Date.now()).toBeLessThan(until);
@@ -28,6 +28,8 @@ test('four devices play a whole match, racing for every quick discard', async ({
       // Everyone who holds that card goes for it at the same moment.
       const able = players.flatMap((p, i) => {
         const slot = p.known.findIndex((c) => c?.[0] === card[0]);
+        // Whoever uses a 7 or 9 taps their cards for that.
+        if (v.turn?.player === i && v.turn.power && v.turn.power !== '8') return [];
         return slot >= 0 && v.players[i]!.slots.filter((c) => c !== null).length > 2 ? [{ p, i, slot }] : [];
       });
       if (able.length) {
@@ -50,7 +52,17 @@ test('four devices play a whole match, racing for every quick discard', async ({
     }
     if (v.phase !== 'turn') { await host.page.waitForTimeout(100); continue; }
     const now = players[v.turn!.player]!, turn = v.turn!.id;
-    const pass = async () => { await expect.poll(() => host.view!.turn?.id !== turn || host.view!.phase !== 'turn').toBe(true); };
+    if (v.turn!.power) {
+      const target = (v.turn!.player + 1) % players.length, own = now.known.findIndex((c) => c !== null), theirs = players[target]!.known.findIndex((c) => c !== null);
+      const other = now.page.getByRole('button', { name: `${players[target]!.name}, carta ${theirs + 1}:` });
+      if (v.turn!.power !== '8') await now.card(own).click();
+      if (v.turn!.power !== '7') await other.click();
+      await expect.poll(() => host.view!.turn?.id !== turn).toBe(true);
+      if (v.turn!.power === '9') [now.known[own], players[target]!.known[theirs]] = [players[target]!.known[theirs]!, now.known[own]!];
+      powers++;
+      continue;
+    }
+    const pass = async () => { await expect.poll(() => host.view!.turn?.id !== turn || host.view!.phase !== 'turn' || host.view!.turn!.power !== null).toBe(true); };
     if (++turns > 9) {
       await now.button('Pedrito!').click();
       await now.button('Confirmar Pedrito!').click();
@@ -60,11 +72,11 @@ test('four devices play a whole match, racing for every quick discard', async ({
     await now.button('Monte').click();
     await expect(now.page.locator('.drawn')).toContainText('Você comprou');
     const drawn = now.view!.drawn!, slot = now.known.findIndex((c) => c !== null);
-    if (turns % 3) await now.card(slot).click().then(() => { now.known[slot] = drawn; });
+    if (turns % 3 && !'789'.includes(drawn[0]!)) await now.card(slot).click().then(() => { now.known[slot] = drawn; });
     else await now.button('Descartar a comprada').click();
     await pass();
   }
-  console.log(`rodadas ${round}, descartes rápidos ${snaps}, disputados ${races}, mensagens ${players.map((p) => p.frames)}`);
+  console.log(`rodadas ${round}, descartes rápidos ${snaps}, disputados ${races}, especiais ${powers}, mensagens ${players.map((p) => p.frames)}`);
   for (const p of players) {
     expect(p.leaks).toEqual([]);
     await expect(p.page.locator('.won')).toBeVisible();

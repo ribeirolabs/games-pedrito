@@ -10,6 +10,7 @@ export class Player {
   known: (string | null)[] = [];
   leaks: string[] = [];
   frames = 0;
+  looks = 0;
 
   constructor(readonly page: Page, readonly name: string) {
     page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => this.read(String(payload))));
@@ -28,6 +29,13 @@ export class Player {
     this.frames++;
     const missed = match.moves.flatMap((m) => (m.type === 'missed' ? m.cards : []));
     const thrown = match.moves.flatMap((m) => (m.type === 'snapped' || m.type === 'paired' ? m.cards : []));
+    // Shown to them alone after a 7 or 8.
+    for (const m of match.moves) if (m.type === 'peeked' && m.player === match.you) {
+      const card = match.players[m.target]!.slots[m.slot]!;
+      this.looks++;
+      this.shown.add(card);
+      setTimeout(() => this.shown.delete(card), 7_000);
+    }
     const allowed = new Set<string>([match.discard?.card, match.drawn, ...missed, ...thrown].filter((c) => c != null));
     const over = match.phase === 'reveal' || match.phase === 'finished';
     match.players.forEach((p, i) => p.slots.forEach((c) => {
@@ -58,7 +66,7 @@ export class Player {
     const row = this.page.locator('.settings > div').filter({ hasText: label });
     const now = () => row.locator('output').innerText();
     for (let i = 0; i < 40 && (await now()) !== value; i++) {
-      await row.getByRole('button', { name: parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
+      await row.getByRole('button', { name: value === 'Não' || parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
     }
     expect(await now()).toBe(value);
   }
