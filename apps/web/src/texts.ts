@@ -16,7 +16,6 @@ const PROBLEMS: Record<string, string> = {
   'too-few-players': 'Precisa de pelo menos 2 jogadores.',
   'not-your-turn': 'Não é a sua vez.',
   wait: 'Espere: o descarte rápido está aberto.',
-  locked: 'Você chamou Pedrito: suas cartas estão travadas.',
   'bad-move': 'Essa jogada não vale agora.',
 };
 export const problemText = (code: string): string => PROBLEMS[code] ?? 'Algo deu errado.';
@@ -44,7 +43,6 @@ export const SETTING_LABELS = {
   memorize: ['Tempo para decorar', 's'],
   turn: ['Tempo por jogada', 's'],
   snap: ['Espera do descarte rápido', 's'],
-  lastSnap: ['Último descarte rápido', 's'],
   expose: ['Carta errada à mostra', 's'],
   snapPenalty: ['Cartas extras por erro', ''],
   callPenalty: ['Penalidade do Pedrito errado', ' pts'],

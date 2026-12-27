@@ -5,7 +5,6 @@ test('four devices play a whole match, racing for every quick discard', async ({
   const players = await room(browser, ['Ana', 'Beto', 'Cida', 'Duda']), [host] = players as [Player];
   await host.set('Tempo para decorar', '3s');
   await host.set('Espera do descarte rápido', '1s');
-  await host.set('Último descarte rápido', '2s');
   await host.set('Limite de pontos', '40 pts');
   await expect(players[1]!.page.locator('.settings')).toContainText('40 pts');
   await expect(players[1]!.button('Começar')).toHaveCount(0);
@@ -29,7 +28,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
       // Everyone who holds that card goes for it at the same moment.
       const able = players.flatMap((p, i) => {
         const slot = p.known.findIndex((c) => c?.[0] === card[0]);
-        return slot >= 0 && v.caller !== i ? [{ p, i, slot }] : [];
+        return slot >= 0 ? [{ p, i, slot }] : [];
       });
       if (able.length) {
         const gaps = () => host.view!.players.map((x) => x.slots.filter((c) => c === null).length);
@@ -52,7 +51,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
     if (v.phase !== 'turn') { await host.page.waitForTimeout(100); continue; }
     const now = players[v.turn!.player]!, turn = v.turn!.id;
     const pass = async () => { await expect.poll(() => host.view!.turn?.id !== turn || host.view!.phase !== 'turn').toBe(true); };
-    if (++turns > 9 && v.caller === null) {
+    if (++turns > 9) {
       await now.button('Pedrito!').click();
       await now.button('Confirmar Pedrito!').click();
       await pass();

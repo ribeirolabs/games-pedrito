@@ -55,17 +55,17 @@ Aqui um jogador é só um número. A sala avisa quando ele fica ausente, volta o
 
 ## Configurações do lobby
 
-Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): tempo para decorar, por jogada, do descarte rápido, do último descarte rápido e da carta errada à mostra; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
+Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): tempo para decorar, por jogada, do descarte rápido e da carta errada à mostra; cartas extras por erro; penalidade do Pedrito errado; limite de pontos.
 
 ## Decisões que as regras deixavam em aberto
 
 Podem mudar conforme os testes.
 
-- O próximo jogador espera o tempo do descarte rápido antes de comprar ou pegar, a não ser que alguém já tenha acertado. Na última jogada da rodada há um tempo próprio.
+- O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, a não ser que alguém já tenha acertado.
 - A carta de um descarte rápido não abre outro.
 - Rei combina com rei, de qualquer cor; curinga, com curinga.
-- Se alguém fica sem cartas depois de outro chamar Pedrito, quem chamou só acerta com soma 0.
-- A primeira carta virada também vale para descarte rápido. Chamar Pedrito não fecha o descarte rápido aberto, mas quem chamou não participa mais.
+- Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas.
+- A primeira carta virada também vale para descarte rápido.
 - A carta extra vai para o primeiro lugar vazio, ou para um novo no fim.
 - Sem carta para comprar, o erro não custa nada.
 - Quem começa é sorteado e depois roda. Exatamente o limite de pontos não encerra. Empate no menor total é vitória dividida.

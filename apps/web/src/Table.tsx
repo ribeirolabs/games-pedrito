@@ -59,10 +59,9 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const waiting = turn?.from != null && now < turn.from;
   const free = choosing && !waiting;
   const isTaking = free && discard !== null && taking === discard.id;
-  const isAsking = choosing && asking === turn.id;
-  const locked = view.caller === you;
-  const canSnap = view.snapOpen && !locked && !isTaking;
-  const me = players[you];
+  const isAsking = free && asking === turn.id;
+  const canSnap = view.snapOpen && !isTaking;
+  const me = players[you], caller = view.result?.caller ?? null;
 
   const tap = (slot: number) => {
     if (view.drawn && turn) { played.current = Date.now(); send({ type: 'swap', turn: turn.id, slot }); }
@@ -74,7 +73,6 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const others = players.map((_, i) => (you + 1 + i) % players.length).slice(0, -1).filter((i) => !players[i]!.out);
   const left = view.deadline === null ? null : Math.max(0, Math.ceil((view.deadline - now) / 1000));
   const status = view.phase === 'memorize' ? 'Decore suas cartas'
-    : view.phase === 'lastSnap' ? 'Último descarte rápido!'
     : view.phase === 'reveal' ? 'Fim da rodada'
     : view.phase === 'finished' ? 'Fim da partida'
     : mine ? 'Sua vez' : `Vez de ${names[turn?.player ?? 0]}`;
@@ -93,7 +91,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
           return (
             <article key={i} className={turn?.player === i ? 'player on' : 'player'} aria-label={names[i]}>
               <h2><span>{names[i]}</span><small>{p.total}</small></h2>
-              {(extra || view.caller === i) && <p className="tag">{view.caller === i ? 'Pedrito!' : extra}</p>}
+              {(extra || caller === i) && <p className="tag">{caller === i ? 'Pedrito!' : extra}</p>}
               <div className="slots" style={rows(p.slots.length)}>
                 {p.slots.map((card, slot) => <CardView key={slot} card={card} label={`${names[i]}, carta ${slot + 1}`} moved={moved.includes(`${i}-${slot}`)} />)}
               </div>
@@ -131,7 +129,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
 
       {me && !me.out && (
         <section className={mine ? 'mine on' : 'mine'} aria-label="Suas cartas">
-          <h2><span>{names[you]}</span>{locked && <em className="tag">Pedrito!</em>}<small>{me.total} pts</small></h2>
+          <h2><span>{names[you]}</span>{caller === you && <em className="tag">Pedrito!</em>}<small>{me.total} pts</small></h2>
           <div className="slots" style={rows(me.slots.length)}>
             {me.slots.map((card, slot) => <CardView key={slot} card={card} label={`Sua carta ${slot + 1}`} moved={moved.includes(`${you}-${slot}`)}
               onTap={view.phase === 'memorize' || over ? undefined : () => tap(slot)} />)}
@@ -142,9 +140,9 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
               : <button type="button" className="main" disabled={me.ready} onClick={() => send({ type: 'next', round: view.round })}>{me.ready ? 'Esperando os outros…' : 'Continuar'}</button>)}
             {view.phase === 'finished' && after}
             {view.drawn && turn && <button type="button" className="main" onClick={() => { played.current = Date.now(); send({ type: 'discard', turn: turn.id }); }}>Descartar a comprada</button>}
-            {choosing && view.caller === null && (isAsking
+            {choosing && (isAsking
               ? <><button type="button" className="main" onClick={() => { setAsking(null); send({ type: 'pedrito', turn: turn.id }); }}>Confirmar Pedrito!</button><button type="button" onClick={() => setAsking(null)}>Voltar</button></>
-              : <button type="button" onClick={() => setAsking(turn.id)}>Pedrito!</button>)}
+              : <button type="button" disabled={!free} onClick={() => setAsking(turn.id)}>Pedrito!</button>)}
           </div>
         </section>
       )}

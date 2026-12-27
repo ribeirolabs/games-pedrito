@@ -10,8 +10,6 @@ export interface Settings {
   turn: number;
   /** How long the next player must leave a new discard alone, so that the others get a chance at it. */
   snap: number;
-  /** The quick discard after the last turn of a round, when no next player closes it. */
-  lastSnap: number;
   /** How long a card is shown to everyone after a wrong quick discard. */
   expose: number;
   /** Cards drawn after a wrong quick discard. */
@@ -22,14 +20,13 @@ export interface Settings {
   pointLimit: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { memorize: 10, turn: 30, snap: 3, lastSnap: 5, expose: 3, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
+export const DEFAULT_SETTINGS: Settings = { memorize: 10, turn: 30, snap: 3, expose: 3, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
 
 /** Any whole number of steps from `min` to `max`. The lobby draws its controls from this. */
 export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max: number; step: number }>> = {
   memorize: { min: 3, max: 60, step: 1 },
   turn: { min: 10, max: 120, step: 5 },
   snap: { min: 0, max: 10, step: 1 },
-  lastSnap: { min: 2, max: 15, step: 1 },
   expose: { min: 1, max: 10, step: 1 },
   snapPenalty: { min: 0, max: 3, step: 1 },
   callPenalty: { min: 0, max: 50, step: 5 },

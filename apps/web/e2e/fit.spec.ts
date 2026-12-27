@@ -25,14 +25,9 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
     await fits();
     await page.screenshot({ path: `test-results/${name}-${count}.png` });
     await page.getByRole('button', { name: 'Descartar a comprada' }).click();
+    await page.clock.runFor(3_300);
     await page.getByRole('button', { name: 'Pedrito!' }).click();
     await page.getByRole('button', { name: 'Confirmar Pedrito!' }).click();
-    for (let i = 1; i < count; i++) {
-      await page.clock.runFor(3_300);
-      await page.getByRole('button', { name: 'Monte' }).click();
-      await page.getByRole('button', { name: 'Descartar a comprada' }).click();
-    }
-    await page.clock.runFor(6_300);
     await expect(page.locator('.result')).toBeVisible();
     await fits();
     await page.screenshot({ path: `test-results/${name}-${count}-fim.png` });

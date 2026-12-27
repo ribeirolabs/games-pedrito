@@ -27,11 +27,6 @@ describe('a round', () => {
   test('level is right too', () => expect(points(['5s', '5h'], 0)).toEqual([0, 5]));
   test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'X1'], 0)).toEqual([16, 5, 0]));
   test('an empty hand scores 0, nobody having called', () => expect(points(['', '5h'], null, 0)).toEqual([0, 5]));
-  test('an empty hand beats a caller', () => expect(points(['As', '', '9h'], 0, 1)).toEqual([11, 0, 9]));
-  test('unless the caller has 0 as well', () => {
-    expect(points(['X1 Kh', ''], 0, 1)).toEqual([0, 0]);
-    expect(round(['X1 Kh', ''], 0, 1).callerRight).toBe(true);
-  });
 });
 
 test('the lowest total wins, together when level', () => {

@@ -19,15 +19,13 @@ export interface RoundResult {
   players: ({ sum: number; points: number } | null)[];
 }
 
-/** An empty hand counts as a right Pedrito. A caller is right when nobody has less, so against an empty hand only with 0. */
+/** An empty hand counts as a right Pedrito. A caller is right when nobody has less. */
 export function scoreRound({ hands, caller, emptied, callPenalty }: RoundInput): RoundResult {
   const sums = hands.map((hand) => hand && hand.reduce((sum, card) => sum + pointsOf(card), 0));
   const best = Math.min(...sums.filter((sum) => sum !== null));
-  // A caller who left takes the call along.
-  const called = caller !== null && sums[caller] != null ? caller : null;
-  const callerRight = called === null ? null : sums[called] === best;
-  const points = (sum: number, i: number) => (i !== called ? sum : callerRight ? 0 : sum + callPenalty);
-  return { caller: called, callerRight, emptied, players: sums.map((sum, i) => (sum === null ? null : { sum, points: points(sum, i) })) };
+  const callerRight = caller === null ? null : sums[caller] === best;
+  const points = (sum: number, i: number) => (i !== caller ? sum : callerRight ? 0 : sum + callPenalty);
+  return { caller, callerRight, emptied, players: sums.map((sum, i) => (sum === null ? null : { sum, points: points(sum, i) })) };
 }
 
 /** Everyone with the lowest total. More than one when they are level. null for one who left the match. */

@@ -32,13 +32,12 @@ describe('the start', () => {
   });
 
   test('who begins goes round the table', () => {
-    const h = table(three);
+    const h = table(three).pass(3);
     const began = [h.game.current];
     for (let i = 0; i < 3; i++) {
       h.say(h.game.current, { type: 'pedrito' });
-      while (h.game.phase !== 'reveal') h.pass(1);
-      for (const p of [0, 1, 2]) h.say(p, { type: 'next' });
-      h.pass(10);
+        for (const p of [0, 1, 2]) h.say(p, { type: 'next' });
+      h.pass(13);
       began.push(h.game.current);
     }
     expect(began).toEqual([0, 1, 2, 0]);
@@ -218,74 +217,47 @@ describe('the quick discard', () => {
     expect(h.game.phase).toBe('reveal');
     expect(h.game.result).toMatchObject({ emptied: 1, caller: null, players: [{ points: 5 }, { points: 0 }] });
   });
-
-  test('also after someone else called', () => {
-    const h = table({ hands: ['As', '7h'], top: '7s' });
-    h.say(0, { type: 'pedrito' });
-    h.say(1, { type: 'snap', slot: 0 });
-    expect(h.game.result).toMatchObject({ emptied: 1, caller: 0, callerRight: false, players: [{ points: 11 }, { points: 0 }] });
-  });
 });
 
 describe('Pedrito', () => {
-  test('everyone else plays once more, then all is shown', () => {
+  test('the round ends there: nobody plays again and all is shown', () => {
     const h = table(three).pass(3);
     expect(h.say(0, { type: 'pedrito' })).toBe('done');
-    for (const p of [1, 2]) {
-      expect(h.game.current).toBe(p);
-      expect(h.say(p, { type: 'pedrito' })).toBe('bad-move');
-      h.say(p, { type: 'draw' });
-      h.say(p, { type: 'discard' });
-      h.pass(3);
-    }
-    expect(h.game.phase).toBe('lastSnap');
-    expect(h.view(0).turn).toBeNull();
-    h.pass(3);
     expect(h.game.phase).toBe('reveal');
+    expect(h.game.moves.map((m) => m.type)).toEqual(['called', 'revealed']);
     expect(h.game.result).toMatchObject({ caller: 0, callerRight: true, players: [{ sum: 14, points: 0 }, { sum: 34, points: 34 }, { sum: 16, points: 16 }] });
-    expect(h.view(1).players[0]!.slots).toEqual(['2s', '3s', '4s', '5s']);
+    for (const p of [0, 1, 2]) expect(h.view(p).players.map((x) => x.slots)).toEqual([0, 1, 2].map((i) => h.slots(i)));
+    expect(h.say(1, { type: 'draw' })).toBe('late');
   });
 
-  test('the cards of the one who called are locked', () => {
-    const h = table({ ...three, top: '2h' });
-    h.say(0, { type: 'pedrito' });
-    expect(h.say(0, { type: 'snap', slot: 0 })).toBe('locked');
-  });
-
-  test('calling leaves the quick discard open for the others', () => {
+  test('it waits for the quick discard, like drawing', () => {
     const h = table({ ...three, top: '7s', next: '' });
-    expect(h.say(0, { type: 'pedrito' })).toBe('done');
-    expect(h.say(1, { type: 'draw' })).toBe('wait');
+    expect(h.say(0, { type: 'pedrito' })).toBe('wait');
     expect(h.say(2, { type: 'snap', slot: 0 })).toBe('done');
+    expect(h.say(0, { type: 'pedrito' })).toBe('done');
+    expect(h.game.result!.players[2]?.sum).toBe(9);
   });
 
-  test('a quick discard after the last turn counts, and ends the wait', () => {
-    const h = table({ hands: ['As', '7h 7d 5h'], top: 'Qs', next: '8s' }).pass(3);
+  test('a quick discard that comes after it is too late', () => {
+    const h = table({ ...three, top: '7s', next: '' }).pass(3), discard = h.game.discardId;
     h.say(0, { type: 'pedrito' });
-    h.say(1, { type: 'draw' });
-    h.say(1, { type: 'swap', slot: 0 });
-    expect(h.game.phase).toBe('lastSnap');
-    expect(h.say(1, { type: 'snap', slot: 1 })).toBe('done');
-    expect(h.game.phase).toBe('reveal');
-    expect(h.game.result!.players[1]?.sum).toBe(8 + 5);
+    expect(h.say(2, { type: 'snap', slot: 0, discard })).toBe('late');
   });
 
   test('the penalty is a setting', () => {
     const h = table({ hands: ['9s', '2h'], top: 'Qs', next: 'Ah' }, { callPenalty: 25 }).pass(3);
     h.say(0, { type: 'pedrito' });
-    h.pass(60);
     expect(h.game.result!.players).toEqual([{ sum: 9, points: 34 }, { sum: 2, points: 2 }]);
   });
 });
 
 describe('the end of the match', () => {
   const near = (totals: number[], pointLimit = 100) => {
-    const h = table({ hands: ['As', '5h'], top: 'Qs' }, { pointLimit });
+    const h = table({ hands: ['As', '5h'], top: 'Qs' }, { pointLimit }).pass(3);
     const g = h.game;
     g.players.forEach((p, i) => { p.total = totals[i]!; });
     h.stored = JSON.stringify(g);
     h.say(0, { type: 'pedrito' });
-    while (h.game.phase !== 'reveal') h.pass(1);
     h.say(0, { type: 'next' });
     expect(h.say(1, { type: 'next' })).toBe('done');
     return h;
@@ -340,10 +312,9 @@ describe('time and people', () => {
   });
 
   test('nobody is dealt a new round alone', () => {
-    const h = table({ hands: ['As', '5h'], top: 'Qs' });
+    const h = table({ hands: ['As', '5h'], top: 'Qs' }).pass(3);
     h.run({ type: 'presence', player: 1, present: false });
     h.say(0, { type: 'pedrito' });
-    h.pass(20);
     expect(h.game.phase).toBe('reveal');
     h.say(0, { type: 'next' });
     expect(h.game).toMatchObject({ phase: 'reveal', deadline: null, round: 1 });
@@ -353,9 +324,8 @@ describe('time and people', () => {
   });
 
   test('the next round starts by itself in the end', () => {
-    const h = table({ hands: ['As', '5h'], top: 'Qs' });
+    const h = table({ hands: ['As', '5h'], top: 'Qs' }).pass(3);
     h.say(0, { type: 'pedrito' });
-    while (h.game.phase !== 'reveal') h.pass(1);
     h.pass(60);
     expect(h.game.round).toBe(2);
   });
@@ -370,20 +340,11 @@ describe('someone leaves for good', () => {
     expect(h.game.pile.slice(0, 5).sort()).toEqual(['2s', '3s', '4s', '5s', '7s']);
     expect(h.say(0, { type: 'snap', slot: 0 })).toBe('bad-move');
     expect(h.run({ type: 'presence', player: 0, present: true })).toBe('late');
-    h.say(1, { type: 'pedrito' });
-    while (h.game.phase !== 'reveal') h.pass(1);
+    h.pass(3).say(1, { type: 'pedrito' });
     expect(h.game.result).toMatchObject({ caller: 1, players: [null, { sum: 34 }, { sum: 16 }] });
     h.say(1, { type: 'next' });
     h.say(2, { type: 'next' });
     expect(h.game.players.map((p) => p.slots.length)).toEqual([0, 4, 4]);
-  });
-
-  test('after calling, everyone else still gets just one more turn', () => {
-    const h = table(three).pass(3);
-    h.say(0, { type: 'pedrito' });
-    h.run({ type: 'leave', player: 0 });
-    h.pass(31 * 2 + 10);
-    expect(h.game).toMatchObject({ phase: 'reveal', result: { caller: null, callerRight: null } });
   });
 
   test('with one left the match is over', () => {

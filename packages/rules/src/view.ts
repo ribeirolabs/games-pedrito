@@ -32,7 +32,6 @@ export interface GameView {
   turn: { id: number; player: number; from: number | null; /** Has drawn and is deciding. */ drew: boolean } | null;
   /** What you drew. Never anyone else's. */
   drawn: Card | null;
-  caller: number | null;
   /** Server time, ms. */
   deadline: number | null;
   /** In `reveal` and `finished`. */
@@ -64,7 +63,6 @@ export function viewFor(g: Game, you: number): GameView {
     snapOpen: g.window !== null,
     turn: playing ? { id: g.turn, player: g.current, from: g.window?.until ?? null, drew: g.drawn !== null } : null,
     drawn: playing && g.current === you ? g.drawn : null,
-    caller: g.caller,
     deadline: g.deadline,
     result: g.result,
     winners: g.phase === 'finished' ? winnersOf(g.players.map((p) => (p.out ? null : p.total))) : null,

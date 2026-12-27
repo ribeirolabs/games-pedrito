@@ -31,13 +31,12 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
     now.players.forEach((p, k) => {
       // Places never move and never go away within a round.
       if (now.round === g.round && !p.out) expect(p.slots.length).toBeGreaterThanOrEqual(g.players[k]!.slots.length);
-      if (now.round === g.round && k === g.caller && !p.out) expect(p.slots).toEqual(g.players[k]!.slots);
     });
     if (now.phase === 'reveal' && g.phase !== 'reveal') {
       const { callPenalty } = now.settings, { caller, emptied } = now.result!;
       expect(now.result).toEqual(scoreRound({ hands: now.players.map((p) => (p.out ? null : p.slots.filter((c): c is Card => c !== null))), caller, emptied, callPenalty }));
       now.players.forEach((p, k) => expect(p.total).toBe((now.round === g.round ? g.players[k]!.total : NaN) + (now.result!.players[k]?.points ?? 0)));
-      expect(caller !== null || emptied !== null || now.players[g.caller ?? now.caller!]!.out).toBe(true);
+      expect((caller === null) !== (emptied === null)).toBe(true);
     }
   }
   const g = h.game, left = g.players.filter((p) => !p.out), totals = g.players.map((p) => (p.out ? Infinity : p.total));
