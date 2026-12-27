@@ -77,7 +77,7 @@
 .plate b svg { width: calc(var(--h) * .82); }
 .plate.wins { padding: 3px; background: #ffc64a; box-shadow: 0 0 22px 6px #ffc64ab0; }
 
-.table .said { position: absolute; z-index: 30; left: 52px; right: 52px; top: calc(env(safe-area-inset-top) + 7px); min-height: 32px; display: grid; place-items: center; pointer-events: none; }
+.table .said { position: absolute; z-index: 30; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 7px); min-height: 32px; display: grid; place-items: center; pointer-events: none; }
 .said span { padding: 8px 14px; border-radius: 17px; background: #0009; box-shadow: inset 0 0 0 1px #ffffff1f; font-size: 13px; line-height: 1.1; text-align: center; }
 .prompt { position: absolute; z-index: 30; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; transform: translateY(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 5px #000; }
 .prompt .status { font-size: 19px; font-style: italic; font-weight: 900; line-height: 1.05; }
@@ -85,13 +85,14 @@
 .table.mine .status, .table[data-phase=finished] .status { color: var(--gold); }
 .table.snapping .status { margin-top: -3px; padding: 2px 13px 3px; border-radius: 99px; background: var(--red); box-shadow: 0 3px 8px #0008; text-shadow: none; }
 
-.table .actions { position: absolute; z-index: 32; left: 12px; right: 12px; display: flex; justify-content: center; gap: 10px; }
-.table .actions button, .after button { flex: 1; max-width: 330px; min-height: 50px; padding: 0 12px; border: 0; border-radius: 15px; background: linear-gradient(#59616c, #333942); box-shadow: inset 0 2px 1px #fff5, inset 0 -2px 3px #0005, 0 5px 0 #1c2026, 0 9px 14px #0009; color: #fff; font-size: 17px; font-weight: 800; line-height: 1.05; text-shadow: 0 1px 2px #0007; transition: transform .07s, box-shadow .07s; }
+/* The menu is the first button of the row, always there. The others share the rest. */
+.table .actions { position: absolute; z-index: 32; left: 66px; right: 10px; display: flex; justify-content: center; gap: 8px; }
+.table .actions button, .after button { flex: 1; max-width: 330px; min-height: 50px; padding: 0 6px; border: 0; border-radius: 15px; background: linear-gradient(#59616c, #333942); box-shadow: inset 0 2px 1px #fff5, inset 0 -2px 3px #0005, 0 5px 0 #1c2026, 0 9px 14px #0009; color: #fff; font-size: 17px; font-weight: 800; line-height: 1.05; text-shadow: 0 1px 2px #0007; transition: transform .07s, box-shadow .07s; }
 .table .actions .red { background: linear-gradient(#ff5a68, #d30f27 70%); box-shadow: inset 0 2px 1px #fff9, inset 0 -2px 3px #0005, 0 5px 0 #7c0716, 0 9px 18px #f0283c66; font-size: 20px; font-style: italic; font-weight: 900; }
 .table .actions .gold, .after .gold { background: linear-gradient(#ffe48e, #eda422 75%); box-shadow: inset 0 2px 1px #fffc, 0 5px 0 #8f5a07, 0 9px 18px #ffb72b55; color: #2a1700; text-shadow: none; }
 .table .actions button:active, .after button:active { transform: translateY(4px); box-shadow: inset 0 2px 3px #0006, 0 1px 0 #111; }
 .table .actions button:disabled { opacity: 1; filter: grayscale(.85) brightness(.55); transform: none; }
-.after { position: absolute; z-index: 32; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 9px); min-height: 50px; display: flex; align-items: center; justify-content: center; }
+.after { position: absolute; z-index: 32; left: 66px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 9px); min-height: 50px; display: flex; align-items: center; justify-content: center; }
 .trial .after { bottom: 9px; }
 
 .special, .slam { position: absolute; inset: 0; z-index: 44; display: grid; place-content: center; justify-items: center; pointer-events: none; text-align: center; }
@@ -105,9 +106,9 @@
 .pop.gold { color: var(--gold); }
 .pop.red { color: #ff5063; }
 
-.open-menu, .open-menu:not(:disabled):active { box-shadow: none; }
-.open-menu { position: absolute; z-index: 33; left: 5px; top: calc(env(safe-area-inset-top) + 1px); width: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
-.open-menu svg { width: 26px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 2px 2px #000); }
+.open-menu { position: absolute; z-index: 33; left: 10px; bottom: calc(env(safe-area-inset-bottom) + 9px); width: 48px; min-height: 50px; padding: 0; border-radius: 15px; display: grid; place-items: center; }
+.trial .open-menu { bottom: 9px; }
+.open-menu svg { width: 25px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 1px 1px #0007); }
 .alerts { position: absolute; z-index: 50; left: 52px; right: 52px; top: calc(env(safe-area-inset-top) + 4px); display: grid; justify-content: center; pointer-events: none; }
 .sheet { position: fixed; inset: 0; z-index: 55; display: flex; align-items: flex-end; justify-content: center; background: #000a; }
 .sheet > div { width: 100%; max-width: 520px; max-height: 94%; display: flex; flex-direction: column; border-radius: 22px 22px 0 0; background: radial-gradient(100% 60% at 50% 0, #7dffd12e, #0000), var(--grain) 0 0 / 110px, #0a4f43; box-shadow: inset 0 1.5px 0 #ffffff59, 0 -10px 40px #000a; }
@@ -136,3 +137,10 @@
 .card.watched .glow { opacity: 1; box-shadow: 0 0 0 7px #7fe9ff, 0 0 34px 14px #22b8ff; }
 .card .eye { display: grid; place-items: center; }
 .card .eye svg { width: 88px; filter: drop-shadow(0 3px 4px #000b); }
+/* On a bigger screen the row stays together in the middle. */
+.big ~ .open-menu { left: max(14px, calc(50% - 372px)); bottom: calc(env(safe-area-inset-bottom) + 14px); width: 62px; min-height: 62px; }
+.trial .big ~ .open-menu { bottom: 14px; }
+.big ~ .open-menu svg { width: 31px; }
+.table.big .actions, .big ~ .after { left: max(88px, calc(50% - 298px)); right: max(14px, calc(50% - 372px)); gap: 12px; }
+.table.big .actions button, .big ~ .after button { max-width: none; }
+@media (max-width: 379px) { .table .actions button { font-size: 16px; } .table .actions .red { font-size: 19px; } }
