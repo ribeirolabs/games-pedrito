@@ -6,10 +6,10 @@ const two = { hands: ['2s 3s 4s 5s', '7h 8h 9h Th'], top: 'Qs', next: 'Ah 6h' };
 const three = { hands: ['2s 3s 4s 5s', '7h 8h 9h Th', '7d 2c 3c 4c'], top: 'Qs', next: '7s 6h Jh' };
 
 describe('the start', () => {
-  test('two to six players', () => {
+  test('two to five players', () => {
     const env = { now: 0, randomInt: () => 0 };
-    for (const n of [0, 1, 7, 2.5]) expect(() => createGame(n, DEFAULT_SETTINGS, env)).toThrow(RangeError);
-    for (const n of [2, 3, 4, 5, 6]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
+    for (const n of [0, 1, 6, 2.5]) expect(() => createGame(n, DEFAULT_SETTINGS, env)).toThrow(RangeError);
+    for (const n of [2, 3, 4, 5]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
   });
 
   test('you see your own four for the time set, then never again', () => {
@@ -349,6 +349,113 @@ describe('a pair out of turn', () => {
     const h = table({ hands: ['2s 3s', '7h 7d 9h'], top: 'Qs' }).pass(3);
     h.say(0, { type: 'draw' });
     expect(h.say(1, { type: 'pair', slots: [0, 1] })).toBe('too-few-cards');
+  });
+});
+
+describe('a discarded 7, 8 or 9', () => {
+  const hands = ['2s 3s 4s 5s', '6h Jh Qh Kh', 'As Ad Tc Jc'];
+  const discarded = (card: string, settings = {}) => {
+    const h = table({ hands, top: 'Qs', next: card }, { powers: 1, ...settings }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'discard' });
+    return h;
+  };
+
+  test('7: you alone see one of your own, for a while', () => {
+    const h = discarded('7h');
+    expect(h.view(1).turn).toMatchObject({ player: 0, power: '7' });
+    expect(h.say(1, { type: 'draw' })).toBe('not-your-turn');
+    expect(h.say(0, { type: 'peek', target: 1, slot: 0 })).toBe('bad-move');
+    expect(h.say(0, { type: 'peek', target: 0, slot: 2 })).toBe('done');
+    expect(h.game).toMatchObject({ current: 1, power: null, moves: [{ type: 'peeked', player: 0, target: 0, slot: 2 }] });
+    expect(h.view(0).players[0]!.slots).toEqual(['down', 'down', '4s', 'down']);
+    for (const p of [1, 2]) expect(h.view(p).players[0]!.slots).toEqual(['down', 'down', 'down', 'down']);
+    h.pass(5);
+    expect(h.view(0).players[0]!.slots[2]).toBe('down');
+  });
+
+  test("8: you alone see one of someone else's, and they don't", () => {
+    const h = discarded('8h');
+    expect(h.say(0, { type: 'peek', target: 0, slot: 0 })).toBe('bad-move');
+    expect(h.say(0, { type: 'peek', target: 1, slot: 9 })).toBe('bad-move');
+    expect(h.say(0, { type: 'peek', target: 1, slot: 3 })).toBe('done');
+    expect(h.view(0).players[1]!.slots[3]).toBe('Kh');
+    for (const p of [1, 2]) expect(h.view(p).players[1]!.slots[3]).toBe('down');
+  });
+
+  test('9: two cards change places and nobody sees them', () => {
+    const h = discarded('9h');
+    expect(h.say(0, { type: 'peek', target: 0, slot: 0 })).toBe('bad-move');
+    expect(h.say(0, { type: 'trade', slot: 0, target: 0, other: 1 })).toBe('bad-move');
+    expect(h.say(0, { type: 'trade', slot: 3, target: 2, other: 0 })).toBe('done');
+    expect(h.slots(0)).toEqual(['2s', '3s', '4s', 'As']);
+    expect(h.slots(2)).toEqual(['5s', 'Ad', 'Tc', 'Jc']);
+    for (const p of [0, 1, 2]) expect(h.view(p).players.flatMap((x) => x.slots).every((c) => c === 'down')).toBe(true);
+    expect(h.game.current).toBe(1);
+  });
+
+  test('a card that was being looked at is hidden once it is traded', () => {
+    const h = table({ hands, top: 'Qs', next: '8h 9h' }, { powers: 1 }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'discard' });
+    h.say(0, { type: 'peek', target: 1, slot: 0 });
+    h.pass(3).say(1, { type: 'draw' });
+    h.say(1, { type: 'discard' });
+    h.say(1, { type: 'trade', slot: 0, target: 2, other: 0 });
+    expect(h.view(0).players[1]!.slots[0]).toBe('down');
+  });
+
+  test('a tap that was on its way during the trade costs nothing', () => {
+    const h = discarded('9h');
+    h.say(0, { type: 'trade', slot: 0, target: 2, other: 0 });
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('late');
+    expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('late');
+    h.pass(1);
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.slots(2)).toHaveLength(5);
+  });
+
+  test('it can be left unused, by choice or by the clock', () => {
+    const h = discarded('8h');
+    expect(h.say(0, { type: 'skip' })).toBe('done');
+    expect(h.game).toMatchObject({ current: 1, power: null });
+    const slow = discarded('8h').pass(15);
+    expect(slow.game.current).toBe(0); // a last second for what is on its way
+    expect(slow.pass(1).game).toMatchObject({ current: 1, power: null, moves: [{ type: 'skipped', player: 0 }] });
+  });
+
+  test('the quick discard on it goes on, and does not start another', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '7d 6h Jh Qh'], top: 'Qs', next: '7h' }, { powers: 1 }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'discard' });
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.game).toMatchObject({ current: 0, power: '7' });
+    expect(h.say(0, { type: 'draw' })).toBe('bad-move');
+    expect(h.say(0, { type: 'peek', target: 0, slot: 0 })).toBe('done');
+    expect(h.game.current).toBe(1);
+  });
+
+  test('only for a drawn card that was discarded by hand', () => {
+    const swapped = table({ hands: ['7s 3s 4s 5s', '6h Jh Qh Kh'], top: 'Qs', next: 'Ah' }, { powers: 1 }).pass(3);
+    swapped.say(0, { type: 'draw' });
+    swapped.say(0, { type: 'swap', slot: 0 });
+    expect(swapped.game).toMatchObject({ current: 1, power: null });
+    const late = table({ hands, top: 'Qs', next: '7h' }, { powers: 1 }).pass(3);
+    late.say(0, { type: 'draw' });
+    late.pass(40);
+    expect(late.game.power).toBeNull();
+    expect(late.game.current).not.toBe(0);
+  });
+
+  test('other cards do nothing, and it can be turned off', () => {
+    expect(discarded('Th').game.current).toBe(1);
+    expect(discarded('7h', { powers: 0 }).game).toMatchObject({ current: 1, power: null });
+  });
+
+  test('someone who leaves takes theirs along', () => {
+    const h = discarded('9h');
+    h.run({ type: 'leave', player: 0 });
+    expect(h.game).toMatchObject({ current: 1, power: null });
   });
 });
 

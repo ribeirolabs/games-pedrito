@@ -73,7 +73,8 @@ export class Host {
     const known = new Set<string>(g.discard.slice(-1));
     if (g.drawn && g.current === you) known.add(g.drawn);
     g.players.forEach((p, i) => p.slots.forEach((c, slot) => {
-      if (c && (open || (g.phase === 'memorize' && i === you) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now))) known.add(c);
+      if (c && (open || (g.phase === 'memorize' && i === you) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now)
+        || (g.phase === 'turn' && g.peeks.some((e) => e.viewer === you && e.player === i && e.slot === slot && e.until > this.now)))) known.add(c);
     }));
     // Two cards thrown at once are both shown, although only one ends on top.
     for (const m of g.moves) if (m.type === 'snapped' || m.type === 'paired') m.cards.forEach((c) => known.add(c));
@@ -125,10 +126,10 @@ export class Host {
   }
 }
 
-/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. */
+/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. A 7, 8 or 9 does nothing unless `powers` is on. */
 export function table(setup: { hands: string[]; top: string; next?: string }, settings: Partial<Settings> = {}): Host {
   for (let seed = 1; ; seed++) {
-    const h = new Host(setup.hands.length, settings, seed);
+    const h = new Host(setup.hands.length, { powers: 0, ...settings }, seed);
     if (h.game.first !== 0) continue;
     return h.pass(h.game.settings.memorize).arrange(setup);
   }

@@ -13,16 +13,21 @@ function readSlots(value: unknown): Slots | null {
 /** An action from outside, already parsed from JSON. null when it is not one. Only known fields come through. */
 export function readAction(value: unknown): Action | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { type, turn, slot, slots, discard, round } = value as Record<string, unknown>;
+  const { type, turn, slot, slots, discard, round, target, other } = value as Record<string, unknown>;
   switch (type) {
     case 'draw':
     case 'discard':
     case 'pedrito':
+    case 'skip':
       return isCount(turn) ? { type, turn } : null;
     case 'swap':
       return isCount(turn) && isCount(slot) ? { type, turn, slot } : null;
     case 'take':
       return isCount(turn) && isCount(discard) && isCount(slot) ? { type, turn, discard, slot } : null;
+    case 'peek':
+      return isCount(turn) && isCount(target) && isCount(slot) ? { type, turn, target, slot } : null;
+    case 'trade':
+      return isCount(turn) && isCount(slot) && isCount(target) && isCount(other) ? { type, turn, slot, target, other } : null;
     case 'snap':
     case 'pair': {
       const read = readSlots(slots);

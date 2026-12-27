@@ -16,7 +16,7 @@ export function SettingsForm({ value, onChange }: { value: Settings; onChange?: 
         return (
           <div key={key}>
             <dt>{label}</dt>
-            <dd>{button(-step, '−', 'menos')}<output>{n}{unit}</output>{button(step, '+', 'mais')}</dd>
+            <dd>{button(-step, '−', 'menos')}<output>{key === 'powers' ? (n ? 'Sim' : 'Não') : `${n}${unit}`}</output>{button(step, '+', 'mais')}</dd>
           </div>
         );
       })}

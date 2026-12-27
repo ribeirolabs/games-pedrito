@@ -4,8 +4,8 @@ import { Host } from './host.ts';
 
 /** Whole matches of careless, late, clumsy and absent players. `Host` checks the deck and every message sent. */
 test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed) => {
-  const players = 2 + (seed % 5);
-  const h = new Host(players, { snapPenalty: seed % 4, snap: seed % 3, pointLimit: 60 }, seed);
+  const players = 2 + (Math.floor(seed / 4) % 4);
+  const h = new Host(players, { snapPenalty: seed % 4, snap: seed % 3, powers: seed % 5 ? 1 : 0, pointLimit: 60 }, seed);
   const chance = (percent: number) => h.random(100) < percent;
 
   for (let i = 0; h.game.phase !== 'finished'; i++) {
@@ -24,7 +24,9 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
       const same = me.slots.flatMap((c, a) => me.slots.flatMap((d, b) => (c && d && a < b && matches(c, d) ? [[a, b] as const] : [])))[0];
       if (same || chance(10)) h.say(player, { type: 'pair', slots: same ?? [0, 1] });
     } else if (g.phase === 'turn' && (g.current === player || chance(10))) {
-      if (g.drawn) h.say(player, chance(70) ? { type: 'swap', slot } : { type: 'discard' });
+      const target = g.power === '7' ? player : h.random(players), other = h.random(5);
+      if (g.power) h.say(player, chance(10) ? { type: 'skip' } : g.power === '9' ? { type: 'trade', slot, target, other } : { type: 'peek', target, slot: other });
+      else if (g.drawn) h.say(player, chance(70) ? { type: 'swap', slot } : { type: 'discard' });
       else h.say(player, chance(8) ? { type: 'pedrito' } : chance(30) ? { type: 'take', slot } : { type: 'draw' });
     }
     h.pass(h.random(20) / 10);

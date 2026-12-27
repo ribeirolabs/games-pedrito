@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const SCREENS = { 'celular-pequeno': [360, 640], celular: [390, 844], 'tablet-em-pe': [768, 1024], 'tablet-deitado': [1024, 768], computador: [1440, 900] } as const;
 
-for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count of [2, 4, 6])
+for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count of [2, 4, 5])
   test(`${count} players fit on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     // Time passes when the test says so.
@@ -25,6 +25,9 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
     await fits();
     await page.screenshot({ path: `test-results/${name}-${count}.png` });
     await page.getByRole('button', { name: 'Descartar a comprada' }).click();
+    await fits();
+    const skip = page.getByRole('button', { name: 'Pular' });
+    if (await skip.count()) await skip.click();
     await page.clock.runFor(3_300);
     await page.getByRole('button', { name: 'Pedrito!' }).click();
     await page.getByRole('button', { name: 'Confirmar Pedrito!' }).click();

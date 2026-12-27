@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createGame, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, step, viewFor, wakeAt, type Game, type GameEvent, type GameView, type Settings } from '@pedrito/rules';
 import { SettingsForm } from './SettingsForm.tsx';
@@ -7,7 +7,7 @@ import { problemText } from './texts.ts';
 import './styles.css';
 
 /** One device plays everyone, with no server. Only to try the rules out: here the page does hold every card. */
-const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu', 'Flor'];
+const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu'];
 /** One person plays for all, so there is more time. */
 const SETTINGS: Settings = { ...DEFAULT_SETTINGS, turn: 120 };
 const COUNTS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
@@ -40,9 +40,14 @@ function Trial() {
     return () => clearTimeout(timer);
   }, [game]);
   const turn = game?.phase === 'turn' ? game.turn : null;
+  // Stays while a card is shown to this player only, after a 7 or 8.
+  const looking = game?.peeks.some((p) => p.viewer === seat) ?? false;
+  const followed = useRef<number | null>(null);
   useEffect(() => {
-    if (follow && turn !== null && game) setSeat(game.current);
-  }, [follow, turn]);
+    if (!follow || turn === null || !game || looking || followed.current === turn) return;
+    followed.current = turn;
+    setSeat(game.current);
+  }, [follow, turn, looking]);
 
   if (!game) {
     return (
@@ -52,7 +57,7 @@ function Trial() {
           <p>Você joga por todos, neste aparelho. Escolha embaixo quem você controla: assim dá para fazer o descarte rápido de alguém fora da vez.</p>
           <h2>Jogadores</h2>
           <div className="counts">{COUNTS.map((n) => <button key={n} type="button" aria-pressed={n === count} onClick={() => setCount(n)}>{n}</button>)}</div>
-          <button type="button" className="main" onClick={() => { setSeat(0); setProblem(''); setGame(createGame(count, settings, env())); }}>Começar</button>
+          <button type="button" className="main" onClick={() => { followed.current = null; setSeat(0); setProblem(''); setGame(createGame(count, settings, env())); }}>Começar</button>
         </section>
         <section><h2>Regras da sala</h2><SettingsForm value={settings} onChange={setSettings} /></section>
       </main>
@@ -78,7 +83,7 @@ function Trial() {
         send={(action) => run({ type: 'action', player: seat, action })}
         after={<button type="button" className="main" onClick={() => setGame(null)}>Nova partida</button>} />
       <nav aria-label="Quem você controla">
-        {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => setSeat(i)}>{NAMES[i]}{game.phase === 'reveal' && p.ready ? ' ✓' : ''}</button>)}
+        {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => { followed.current = turn; setSeat(i); }}>{NAMES[i]}{game.phase === 'reveal' && p.ready ? ' ✓' : ''}</button>)}
       </nav>
     </div>
   );

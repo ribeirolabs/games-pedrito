@@ -44,7 +44,7 @@ function useLast(view: GameView, names: readonly string[]) {
   useEffect(() => {
     if (!view.moves.length) return;
     setSaid(movesText(view.moves, (p) => name.current[p] ?? ''));
-    setMoved(view.moves.flatMap((m) => ('slot' in m ? [m.slot] : 'slots' in m ? [...m.slots, ...('extra' in m ? m.extra : [])] : []).map((slot) => `${'player' in m ? m.player : ''}-${slot}`)));
+    setMoved(view.moves.flatMap((m) => m.type === 'peeked' ? [`${m.target}-${m.slot}`] : m.type === 'traded' ? [`${m.player}-${m.slot}`, `${m.target}-${m.other}`] : ('slot' in m ? [m.slot] : 'slots' in m ? [...m.slots, ...('extra' in m ? m.extra : [])] : []).map((slot) => `${'player' in m ? m.player : ''}-${slot}`)));
     const timer = setTimeout(() => setMoved([]), MOVED_MS);
     return () => clearTimeout(timer);
   }, [view]);
@@ -58,10 +58,12 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const [taking, setTaking] = useState<number | null>(null);
   const [asking, setAsking] = useState<number | null>(null);
   const [pairing, setPairing] = useState<Pairing | null>(null);
+  /** For a 9: the two cards, chosen in any order. */
+  const [trade, setTrade] = useState<{ turn: number; slot?: number; theirs?: { player: number; slot: number } } | null>(null);
   const played = useRef(0);
 
   const { turn, discard, you, players } = view;
-  const mine = turn?.player === you, choosing = mine && !turn.drew;
+  const mine = turn?.player === you, power = turn?.power ?? null, using = mine ? power : null, choosing = mine && !turn.drew && !power;
   const waiting = turn?.from != null && now < turn.from;
   const free = choosing && !waiting;
   const isTaking = free && discard !== null && taking === discard.id;
@@ -70,13 +72,27 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const me = players[you], caller = view.result?.caller ?? null;
 
   // Four, because nobody goes below two.
-  const canPair = view.phase === 'turn' && !view.drawn && (view.snapOpen || !mine) && !!me && me.slots.filter((c) => c !== null).length >= 4;
+  const canPair = !using && view.phase === 'turn' && !view.drawn && (view.snapOpen || !mine) && !!me && me.slots.filter((c) => c !== null).length >= 4;
   const stale = pairing !== null && !(pairing.type === 'snap' ? view.snapOpen && pairing.discard === discard?.id : view.phase === 'turn' && !mine && pairing.round === view.round);
   useEffect(() => {
     if (!stale) return;
     const timer = setTimeout(() => setPairing(null), STALE_MS);
     return () => clearTimeout(timer);
   }, [stale]);
+  useEffect(() => {
+    // The card they had chosen is someone else's now.
+    if (view.moves.some((m) => m.type === 'traded' && (m.player === you || m.target === you))) setPairing(null);
+  }, [view]);
+  const chosen = using === '9' && trade?.turn === turn?.id ? trade : null;
+  const act = (action: Action) => { played.current = Date.now(); setTrade(null); send(action); };
+  /** A tap on any card while using a 7, 8 or 9. */
+  const pick = (target: number, slot: number) => {
+    if (!turn) return;
+    if (using !== '9') return act({ type: 'peek', turn: turn.id, target, slot });
+    const next = target === you ? { ...chosen, turn: turn.id, slot } : { ...chosen, turn: turn.id, theirs: { player: target, slot } };
+    if (next.slot === undefined || !next.theirs) return setTrade(next);
+    act({ type: 'trade', turn: turn.id, slot: next.slot, target: next.theirs.player, other: next.theirs.slot });
+  };
   const startPair = () => {
     setTaking(null);
     if (!mine) setPairing({ type: 'pair', round: view.round, first: null });
@@ -93,7 +109,8 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   };
 
   const tap = (slot: number) => {
-    if (pairing) choose(pairing, slot);
+    if (using === '7' || using === '9') pick(you, slot);
+    else if (pairing) choose(pairing, slot);
     else if (view.drawn && turn) { played.current = Date.now(); send({ type: 'swap', turn: turn.id, slot }); }
     else if (isTaking && turn) { played.current = Date.now(); setTaking(null); send({ type: 'take', turn: turn.id, discard: discard.id, slot }); }
     else if (canSnap && discard && Date.now() - played.current > DOUBLE_TAP_MS) send({ type: 'snap', discard: discard.id, slots: [slot] });
@@ -109,6 +126,10 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const hint = view.phase !== 'turn' ? ''
     : stale ? (pairing.type === 'snap' ? 'Tarde demais: outra carta caiu' : 'Agora é a sua vez')
     : pairing ? (pairing.first === null ? (pairing.type === 'snap' ? 'Toque em duas cartas iguais à do descarte' : 'Toque nas duas cartas iguais') : 'Agora toque na outra')
+    : using === '7' ? 'Toque numa carta sua para ver'
+    : using === '8' ? 'Toque numa carta de outro jogador para ver'
+    : using ? (!chosen ? 'Troque: toque numa sua e numa de outro' : chosen.theirs ? 'Agora toque na sua carta' : 'Agora toque na carta do outro jogador')
+    : power ? `${names[turn!.player]} pode usar o ${power}`
     : view.drawn ? 'Toque numa carta sua para trocar, ou descarte'
     : isTaking ? 'Toque na sua carta que vai sair'
     : waiting && view.snapOpen ? 'Descarte rápido aberto'
@@ -125,7 +146,8 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
               <h2><span>{names[i]}</span><small>{p.total}</small></h2>
               {(extra || caller === i) && <p className="tag">{caller === i ? 'Pedrito!' : extra}</p>}
               <div className="slots" style={rows(p.slots.length)}>
-                {p.slots.map((card, slot) => <CardView key={slot} card={card} label={`${names[i]}, carta ${slot + 1}`} moved={moved.includes(`${i}-${slot}`)} />)}
+                {p.slots.map((card, slot) => <CardView key={slot} card={card} label={`${names[i]}, carta ${slot + 1}`} moved={moved.includes(`${i}-${slot}`) || (chosen?.theirs?.player === i && chosen.theirs.slot === slot)}
+                  onTap={using === '8' || using === '9' ? () => pick(i, slot) : undefined} />)}
               </div>
             </article>
           );
@@ -163,7 +185,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
         <section className={mine ? 'mine on' : 'mine'} aria-label="Suas cartas">
           <h2><span>{names[you]}</span>{caller === you && <em className="tag">Pedrito!</em>}<small>{me.total} pts</small></h2>
           <div className="slots" style={rows(me.slots.length)}>
-            {me.slots.map((card, slot) => <CardView key={slot} card={card} label={`Sua carta ${slot + 1}`} moved={moved.includes(`${you}-${slot}`) || pairing?.first === slot}
+            {me.slots.map((card, slot) => <CardView key={slot} card={card} label={`Sua carta ${slot + 1}`} moved={moved.includes(`${you}-${slot}`) || pairing?.first === slot || chosen?.slot === slot}
               onTap={view.phase === 'memorize' || over ? undefined : () => tap(slot)} />)}
           </div>
           <div className="actions">
@@ -172,6 +194,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
               : <button type="button" className="main" disabled={me.ready} onClick={() => send({ type: 'next', round: view.round })}>{me.ready ? 'Esperando os outros…' : 'Continuar'}</button>)}
             {view.phase === 'finished' && after}
             {view.drawn && turn && <button type="button" className="main" onClick={() => { played.current = Date.now(); send({ type: 'discard', turn: turn.id }); }}>Descartar a comprada</button>}
+            {using && turn && <button type="button" onClick={() => act({ type: 'skip', turn: turn.id })}>Pular</button>}
             {(canPair || pairing) && !isAsking && <button type="button" aria-pressed={pairing !== null} onClick={() => (pairing ? setPairing(null) : startPair())}>{pairing ? 'Cancelar par' : 'Descartar par'}</button>}
             {choosing && !pairing && (isAsking
               ? <><button type="button" className="main" onClick={() => { setAsking(null); send({ type: 'pedrito', turn: turn.id }); }}>Confirmar Pedrito!</button><button type="button" onClick={() => setAsking(null)}>Voltar</button></>

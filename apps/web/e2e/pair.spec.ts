@@ -5,7 +5,7 @@ test('a pair out of turn, right and wrong, while another card lies on the discar
   await page.clock.install();
   await page.goto('/teste.html');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('6').click();
+  await button('5').click();
   // Deals until someone other than the first player holds a pair.
   for (let i = 0; ; i++) {
     expect(i).toBeLessThan(30);
@@ -46,6 +46,7 @@ test('a card that lands between the two taps costs nothing', async ({ browser })
   const [ana, beto] = (await room(browser, ['Ana', 'Beto'])) as [Player, Player];
   await ana.set('Tempo para decorar', '3s');
   await ana.set('Espera do descarte rápido', '0s');
+  await ana.set('Cartas especiais', 'Não');
   await ana.button('Começar').click();
   await expect.poll(() => ana.view?.phase).toBe('turn');
   const [now, other] = ana.view!.turn!.player === 0 ? [ana, beto] : [beto, ana];
