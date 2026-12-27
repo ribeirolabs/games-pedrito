@@ -45,7 +45,7 @@ export type Move =
   | { type: 'discarded'; player: number; card: Card }
   /** A right quick discard, of one card or two. The last one is on top. */
   | { type: 'snapped'; player: number; slots: number[]; cards: Card[] }
-  /** Two of a kind, out of turn. They go under the top of the discard pile, which stays as it was. */
+  /** Two of a kind. They go under the top of the discard pile, which stays as it was. */
   | { type: 'paired'; player: number; slots: number[]; cards: Card[] }
   /** A wrong quick discard or pair. `extra` is where the penalty cards went. */
   | { type: 'missed'; player: number; slots: number[]; cards: Card[]; extra: number[] }
@@ -122,7 +122,7 @@ export type Action =
   | { type: 'skip'; turn: number }
   /** Quick discard of one card or two, in your turn or not. */
   | { type: 'snap'; discard: number; slots: Slots }
-  /** Two of a kind, whatever lies on the discard pile, at any time in someone else's turn. */
+  /** Two of a kind, whatever lies on the discard pile, at any time in anyone's turn. It does not use up a turn. */
   | { type: 'pair'; round: number; slots: readonly [number, number] }
   /** Ready for the next round. */
   | { type: 'next'; round: number };
@@ -287,8 +287,7 @@ function snap(g: Game, player: number, { discard, slots }: Extract<Action, { typ
 
 /** Two cards of the same rank, whatever lies on the discard pile and whether or not a quick discard is open. */
 function pair(g: Game, player: number, { round, slots }: Extract<Action, { type: 'pair' }>, env: Env): Outcome {
-  // Their own turn may have begun while this was on its way: no penalty.
-  if (g.phase !== 'turn' || round !== g.round || player === g.current) return 'ignored';
+  if (g.phase !== 'turn' || round !== g.round) return 'ignored';
   const [first, second] = slots.map((slot) => g.players[player]!.slots[slot]), top = g.discard.at(-1)!;
   // Two that also match an open quick discard are one.
   const isSnap = g.window !== null && !!first && !!second && matches(first, top) && matches(second, top);

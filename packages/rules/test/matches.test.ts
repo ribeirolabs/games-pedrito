@@ -20,7 +20,7 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
       // Often a good memory, sometimes not, sometimes for a card that is long gone.
       const right = me.slots.findIndex((c) => c && matches(c, h.top));
       if (right >= 0 || chance(15)) h.say(player, { type: 'snap', slots: [right >= 0 && chance(80) ? right : slot], discard: g.discardId - (chance(10) ? 1 : 0) });
-    } else if (g.phase === 'turn' && g.current !== player && chance(40)) {
+    } else if (g.phase === 'turn' && chance(g.current === player ? 15 : 40)) {
       const same = me.slots.flatMap((c, a) => me.slots.flatMap((d, b) => (c && d && a < b && matches(c, d) ? [[a, b] as const] : [])))[0];
       if (same || chance(10)) h.say(player, { type: 'pair', slots: same ?? [0, 1] });
     } else if (g.phase === 'turn' && (g.current === player || chance(10))) {
