@@ -129,6 +129,16 @@ describe('the quick discard', () => {
     expect(h.stored).toBe(stored);
   });
 
+  test('one for each discard: Ana discards a 3, Beto matches it, and Luis is too late with his', () => {
+    const h = table({ hands: ['3s 9s 9h 9d', '3h 5h 6h 8h', '3d 5d 6d 8d'], top: 'Qs', next: 'Ah' }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'swap', slot: 0 });
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    // Neither on Ana's 3 nor on Beto's.
+    for (const discard of [h.game.discardId - 1, h.game.discardId]) expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('late');
+    expect(h.slots(2)).toEqual(['3d', '5d', '6d', '8d']);
+  });
+
   test('the matching card does not start another one', () => {
     const h = seven();
     h.say(2, { type: 'snap', slots: [0] });
@@ -269,6 +279,14 @@ describe('a pair out of turn', () => {
     h.say(1, { type: 'pair', slots: [0, 2] });
     expect(h.view(2).snapOpen).toBe(false);
     expect(h.say(2, { type: 'snap', slots: [0] })).toBe('late');
+  });
+
+  test('has no limit: others may discard theirs in the same turn', () => {
+    const h = thinking();
+    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('done');
+    expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('done');
+    expect(h.slots(2)).toEqual([null, null, 'Kh', 'Ks']);
+    expect(h.game).toMatchObject({ current: 0, drawn: '6h' });
   });
 
   test('a wrong one shows both, puts them back and costs one card', () => {

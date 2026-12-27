@@ -65,8 +65,8 @@ Podem mudar conforme os testes.
 - A carta de um descarte rápido não abre outro.
 - Rei combina com rei, de qualquer cor; curinga, com curinga.
 - Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas.
-- No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só.
-- Fora da vez, dá para descartar um par (duas cartas suas de mesmo valor), sem depender do descarte, enquanto o jogador da vez compra e pensa. Com um descarte rápido aberto, só vale a carta dele. O par não abre descarte rápido.
+- No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Só o primeiro descarte certo vale para cada carta.
+- Fora da vez, dá para descartar um par (duas cartas suas de mesmo valor), sem depender do descarte, enquanto o jogador da vez compra e pensa. Com um descarte rápido aberto, só vale a carta dele. Não há limite de pares por vez. O par não abre descarte rápido.
 - Ninguém fica com menos de 2 cartas. A tentativa é bloqueada, sem penalidade e sem revelar nada. A rodada só acaba com Pedrito.
 - A primeira carta virada também vale para descarte rápido.
 - A carta extra vai para o primeiro lugar vazio, ou para um novo no fim.
