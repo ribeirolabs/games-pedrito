@@ -5,7 +5,7 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 9;
+const GAME_VERSION = 10;
 
 /**
  * choose: everyone picks which of their own cards to see. Nothing is shown yet.
@@ -81,8 +81,9 @@ export interface Game {
   discard: Card[];
   /** Another number for every card that lands on the discard pile. */
   discardId: number;
-  /** While a quick discard is possible on the top card. The next player may draw from `until`. */
-  window: { until: number } | null;
+  /** While a quick discard is possible on the top card. The next player may draw from `until`.
+   * `since`: the `discardId` it began with. `by`: who already got one in. Everyone may, once each, because a slow line must not decide it. */
+  window: { until: number; since: number; by: number[] } | null;
   /** Another number for every turn. */
   turn: number;
   current: number;
@@ -304,10 +305,10 @@ function usePower(g: Game, player: number, a: Action, env: Env): Outcome {
   return 'done';
 }
 
-/** Whoever arrives first wins, because the host hands over one event at a time. */
+/** One for each player. Another one's may land in between: the rank to match stays the same, so what was sent for the card below it still counts. */
 function snap(g: Game, player: number, { discard, slots }: Extract<Action, { type: 'snap' }>, env: Env): Outcome {
   // Too late, for whatever reason: no penalty, and nobody learns which card it was.
-  if (!g.window || discard !== g.discardId) return 'ignored';
+  if (!g.window || discard < g.window.since || discard > g.discardId || g.window.by.includes(player)) return 'ignored';
   const top = g.discard.at(-1)!;
   return throwCards(g, player, slots, 'snapped', (card) => matches(card, top), env);
 }
@@ -317,7 +318,7 @@ function pair(g: Game, player: number, { round, slots }: Extract<Action, { type:
   if (g.phase !== 'turn' || round !== g.round || isPaused(g)) return 'ignored';
   const [first, second] = slots.map((slot) => g.players[player]!.slots[slot]), top = g.discard.at(-1)!;
   // Two that also match an open quick discard are one.
-  const isSnap = g.window !== null && !!first && !!second && matches(first, top) && matches(second, top);
+  const isSnap = g.window !== null && !g.window.by.includes(player) && !!first && !!second && matches(first, top) && matches(second, top);
   return throwCards(g, player, slots, isSnap ? 'snapped' : 'paired', (card) => !!first && matches(card, first), env);
 }
 
@@ -337,6 +338,7 @@ function throwCards(g: Game, player: number, slots: readonly number[], type: 'sn
       me.slots[slot] = null;
       cover(g, player, slot);
     }
+    if (type === 'snapped') g.window!.by.push(player);
     g.moves.push({ type, player, slots: [...slots], cards });
     return 'done';
   }
@@ -397,11 +399,15 @@ function cover(g: Game, player: number, slot: number): void {
 
 // ---- The piles
 
-/** With `env`, the card opens a quick discard. One that came from a quick discard does not, so there is one for each turn at most. */
+/** With `env`, the card opens a quick discard. One that came from a quick discard does not, nor does it give the others more time. */
 function land(g: Game, card: Card, env?: Env): void {
   g.discard.push(card);
   g.discardId++;
-  g.window = env ? { until: env.now + g.settings.snap * SECOND } : null;
+  if (env) openWindow(g, env);
+}
+
+function openWindow(g: Game, env: Env): void {
+  g.window = { until: env.now + g.settings.snap * SECOND, since: g.discardId, by: [] };
 }
 
 /** Someone is using a 7, 8 or 9. */
@@ -473,7 +479,7 @@ function startTurn(g: Game, player: number, { now }: Env): void {
 
 function nextTurn(g: Game, env: Env): void {
   // The quick discard that had to wait.
-  if (isPaused(g)) g.window = { until: env.now + g.settings.snap * SECOND };
+  if (isPaused(g)) openWindow(g, env);
   let next = g.current;
   do next = (next + 1) % g.players.length; while (g.players[next]!.out);
   startTurn(g, next, env);

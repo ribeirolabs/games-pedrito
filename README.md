@@ -63,12 +63,12 @@ Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): baralhos,
 
 Podem mudar conforme os testes.
 
-- O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, a não ser que alguém já tenha acertado.
-- A carta de um descarte rápido não abre outro.
+- O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, mesmo que alguém já tenha acertado.
+- A carta de um descarte rápido não abre outro nem dá mais tempo aos demais.
 - São 2 baralhos sem curingas, a dama de espadas vale 0 (as outras, 10), valete e rei valem 10 e cada um vê só 2 das suas 4 cartas no início e escolhe quais. Elas abrem quando todos escolheram; quem não escolhe a tempo vê as de baixo, mais perto do jogador. Só o valor de valete, dama e rei e a falta de curinga não mudam no lobby.
 - Rei combina com rei e dama com dama, de qualquer naipe.
-- Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas.
-- No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Só o primeiro descarte certo vale para cada carta.
+- Chamou Pedrito, a rodada acaba ali: ninguém joga de novo e todos mostram as cartas. Quem tem a menor soma leva 0, tenha chamado ou não. Quem chamou e errou leva a própria soma mais a penalidade.
+- No descarte rápido dá para descartar uma carta ou duas iguais a ela. Se uma das duas estiver errada, as duas voltam e a penalidade é uma só. Vários jogadores podem acertar na mesma carta, um descarte rápido cada, para a conexão mais lenta não decidir quem consegue.
 - Dá para descartar um par (duas cartas suas de mesmo valor) a qualquer momento da rodada, na sua vez ou fora dela, e sem depender da carta do descarte. Não há limite de pares por vez, e o par não gasta a sua jogada. O par vai para baixo da carta do descarte: não abre descarte rápido nem atrapalha um que esteja aberto.
 - Ninguém fica com menos de 2 cartas. A tentativa é bloqueada, sem penalidade e sem revelar nada. A rodada só acaba com Pedrito.
 - Cartas especiais: descartar na sua vez um 7 deixa ver uma carta sua; 8, uma de outro jogador; 9, trocar uma sua com a de outro, sem ninguém ver. Vale tanto para a carta comprada quanto para uma sua que sai numa troca (pela comprada ou pela do descarte), mas não no descarte rápido, num par ou por tempo esgotado. É opcional. Enquanto a pessoa escolhe e olha, a mesa fica parada: ninguém joga, nem descarte rápido nem par. A vez passa quando ela termina de olhar, troca ou pula, e só aí abre o descarte rápido daquela carta.

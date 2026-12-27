@@ -271,7 +271,7 @@ export class Scene {
     if (v.phase !== 'turn' || this.paused() || this.pairing?.some((b) => !mine.includes(b))) this.pairing = null;
     if (!this.using() || (this.offer && !mine.includes(this.offer))) this.offer = null;
     if (!this.free()) this.taking = this.asking = false;
-    if (this.peeked && !this.peeked.shown) this.peeked = null;
+    if (!v.turn?.looking || !this.peeked?.shown) this.peeked = null;
     if (v.phase !== 'reveal') this.telling = null;
     for (const b of this.watched.keys()) if (!v.turn?.looking || !this.hands.some((h) => h.includes(b))) this.unwatch(b);
   }
@@ -400,7 +400,7 @@ export class Scene {
   /** Someone is using a 7, 8 or 9: only they can do anything. */
   private paused(): boolean { const { turn } = this.p.view; return !!turn && (!!turn.power || turn.looking); }
   /** The quick discard still has the table. */
-  private waiting(): boolean { const { turn, snapOpen } = this.p.view; return snapOpen && turn?.from != null && this.now() < turn.from; }
+  private waiting(): boolean { const { turn } = this.p.view; return turn?.from != null && this.now() < turn.from; }
   /** May draw, take or call. */
   private free(): boolean { const { turn } = this.p.view; return this.mine() && !turn!.drew && !this.paused() && !this.waiting(); }
   private standing(): string { return `${this.waiting()} ${this.free()}`; }
@@ -644,7 +644,7 @@ export class Scene {
   /** What to do now, and the buttons for it. */
   private speak(focus: boolean): void {
     const v = this.p.view, { turn } = v, using = this.using(), waiting = this.waiting(), free = this.free(), over = this.over(), result = v.result;
-    const snapping = v.phase === 'turn' && waiting && !this.pairing && !v.drawn;
+    const snapping = v.phase === 'turn' && waiting && v.snapOpen && !this.pairing && !v.drawn;
     const drawnRank = v.settings.powers && v.drawn ? POWERS[v.drawn[0] as Power] : undefined;
     let status = '', hint = '';
     if (v.phase === 'choose') {
@@ -659,7 +659,7 @@ export class Scene {
     } else if (over && result) {
       if (!this.telling || this.telling.verdict) {
         status = `${this.name(result.caller)} ${result.callerRight ? 'acertou!' : 'errou!'}`;
-        hint = v.deadline === null ? 'Esperando mais alguém voltar para continuar' : result.callerRight ? 'Menor soma da mesa: não leva ponto' : `Alguém tinha menos: +${v.settings.callPenalty} pontos`;
+        hint = v.deadline === null ? 'Esperando mais alguém voltar para continuar' : result.callerRight ? 'Menor soma da mesa: não leva ponto' : `Menor soma leva 0. Quem errou: +${v.settings.callPenalty}`;
       }
     } else if (this.pairing) { status = 'Descartar par'; hint = this.pairing.length ? 'Agora toque na outra' : 'Toque em duas cartas suas iguais'; }
     else if (using === '9') { status = this.offer ? 'Trocar com quem?' : POWERS[9].does; hint = this.offer ? '2º: toque na carta da outra pessoa' : '1º: toque na sua carta'; }

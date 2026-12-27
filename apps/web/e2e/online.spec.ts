@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Player, room } from './player.ts';
 
-test('four devices play a whole match, racing for every quick discard', async ({ browser }) => {
+test('four devices play a whole match, all going for every quick discard', async ({ browser }) => {
   test.setTimeout(200_000);
   const players = await room(browser, ['Ana', 'Beto', 'Cida', 'Duda']), [host] = players as [Player];
   await host.set('Tempo para decorar', '3s');
@@ -40,7 +40,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
         const slot = p.known.findIndex((c) => c?.[0] === card[0]);
         // Whoever uses a 7 or 9 taps their cards for that.
         if (v.turn?.player === i && v.turn.power && v.turn.power !== '8') return [];
-        return slot >= 0 && v.players[i]!.slots.filter((c) => c !== null).length > 2 ? [{ p, i, slot }] : [];
+        return slot >= 0 && p.view!.snapOpen && v.players[i]!.slots.filter((c) => c !== null).length > 2 ? [{ p, i, slot }] : [];
       });
       if (able.length) {
         const gaps = () => host.view!.players.map((x) => x.slots.filter((c) => c === null).length);
@@ -49,14 +49,11 @@ test('four devices play a whole match, racing for every quick discard', async ({
         // Like a finger, which does not wait for the card to come to rest. `click` does, and may give up.
         await Promise.all(able.map(({ p, slot }) => p.card(slot).dispatchEvent('pointerdown')));
         const wins = () => gaps().flatMap((n, i) => (n > before[i]! ? [i] : []));
-        await expect.poll(() => wins().length).toBeGreaterThan(0);
-        await host.page.waitForTimeout(150); // for a second one, which must not come
+        // Nobody shuts the others out.
+        await expect.poll(wins).toEqual(able.map(({ i }) => i));
         if (host.view!.round === round && host.view!.phase !== 'reveal') {
-          const won = wins();
-          expect(won).toHaveLength(1);
-          expect(host.view!.players.map((x) => x.slots.length)).toEqual(sizes); // whoever was late paid nothing
-          const winner = able.find((a) => a.i === won[0])!;
-          winner.p.known[winner.slot] = null;
+          expect(host.view!.players.map((x) => x.slots.length)).toEqual(sizes); // nobody paid for coming second
+          for (const { p, slot } of able) p.known[slot] = null;
         }
         snaps++;
         if (able.length > 1) races++;
@@ -68,7 +65,8 @@ test('four devices play a whole match, racing for every quick discard', async ({
     if (v.turn!.power) {
       const target = (v.turn!.player + 1) % players.length, own = now.known.findIndex((c) => c !== null), theirs = players[target]!.known.findIndex((c) => c !== null);
       const other = now.page.getByRole('button', { name: `${players[target]!.name}, carta ${theirs + 1}:` });
-      if (v.turn!.power !== '8') await now.card(own).click();
+      // It hung here once, with the card not to be tapped: say what the table was like if it ever does again.
+      if (v.turn!.power !== '8') await now.card(own).click({ timeout: 12_000 }).catch((e) => { throw new Error(`${now.name}, card ${own + 1}: ${JSON.stringify([v.turn, now.view!.turn, now.view!.moves])}`, { cause: e }); });
       if (v.turn!.power !== '7') await other.click();
       await expect.poll(() => host.view!.turn?.id !== turn).toBe(true);
       if (v.turn!.power === '9') [now.known[own], players[target]!.known[theirs]] = [players[target]!.known[theirs]!, now.known[own]!];
