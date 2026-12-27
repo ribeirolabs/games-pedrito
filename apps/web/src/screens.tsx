@@ -135,7 +135,7 @@ export function People({ people, free = 0, onRemove }: { people: readonly Person
 /** What each card is worth, and what the 7, 8 and 9 do, by the rules of this room. */
 export function CardValues({ settings }: { settings: Settings }) {
   const worth = (card: Card) => pointsOf(card, settings), rows: [Card, string, string][] = [
-    ['As', 'Ás', `${worth('As')}`], ['5h', 'Números', '2 a 10'], ['Jc', 'Valete', `${worth('Jc')}`], ['Qh', 'Dama', `${worth('Qh')}`],
+    ['As', 'Ás', `${worth('As')}`], ['5h', 'Números', '2 a 10'], ['Jc', 'Valete', `${worth('Jc')}`], ['Qh', settings.queen ? 'Outras damas' : 'Dama', `${worth('Qh')}`],
     ...(settings.queen ? [['Qs', 'Dama de espadas', `${worth('Qs')}`] as [Card, string, string]] : []),
     ['Kh', 'Rei', `${worth('Kh')}`],
   ];

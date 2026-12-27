@@ -16,7 +16,7 @@ if (MISSING.length) throw new Error(`Settings in no group: ${MISSING}`);
 /** The rules that say most about a game, in one line. */
 export const summary = (s: Settings): string => [
   s.seen === 1 ? '1 carta vista' : `${s.seen} cartas vistas`, s.decks === 1 ? '1 baralho' : `${s.decks} baralhos`,
-  !s.queen && 'dama de espadas vale 12', !s.powers && 'sem especiais', `até ${s.pointLimit} pontos`,
+  !s.queen && 'dama de espadas vale 10', !s.powers && 'sem especiais', `até ${s.pointLimit} pontos`,
 ].filter(Boolean).join(', ');
 
 /** The options come from the rules. Without `onChange` it only shows them. A dot marks what is not as usual. */
