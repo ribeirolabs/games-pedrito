@@ -1,6 +1,6 @@
 # Pedrito
 
-Jogo de cartas de memória, da família do Cabo/Cambio, para 2 a 6 pessoas pelo navegador. Para celular e tablet; no computador, a versão de tablet em landscape.
+Jogo de cartas de memória, da família do Cabo/Cambio, para 2 a 5 pessoas pelo navegador. Para celular e tablet; no computador, a versão de tablet em landscape.
 
 Pronto até aqui: as regras e uma versão jogável com salas e visual provisório. O visual de verdade e as animações vêm depois.
 

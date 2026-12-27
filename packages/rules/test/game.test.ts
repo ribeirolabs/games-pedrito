@@ -6,10 +6,10 @@ const two = { hands: ['2s 3s 4s 5s', '7h 8h 9h Th'], top: 'Qs', next: 'Ah 6h' };
 const three = { hands: ['2s 3s 4s 5s', '7h 8h 9h Th', '7d 2c 3c 4c'], top: 'Qs', next: '7s 6h Jh' };
 
 describe('the start', () => {
-  test('two to six players', () => {
+  test('two to five players', () => {
     const env = { now: 0, randomInt: () => 0 };
-    for (const n of [0, 1, 7, 2.5]) expect(() => createGame(n, DEFAULT_SETTINGS, env)).toThrow(RangeError);
-    for (const n of [2, 3, 4, 5, 6]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
+    for (const n of [0, 1, 6, 2.5]) expect(() => createGame(n, DEFAULT_SETTINGS, env)).toThrow(RangeError);
+    for (const n of [2, 3, 4, 5]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
   });
 
   test('you see your own four for the time set, then never again', () => {

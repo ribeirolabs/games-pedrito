@@ -128,7 +128,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
     : pairing ? (pairing.first === null ? (pairing.type === 'snap' ? 'Toque em duas cartas iguais à do descarte' : 'Toque nas duas cartas iguais') : 'Agora toque na outra')
     : using === '7' ? 'Toque numa carta sua para ver'
     : using === '8' ? 'Toque numa carta de outro jogador para ver'
-    : using ? (!chosen ? 'Toque numa carta sua e numa de outro jogador para trocar' : chosen.theirs ? 'Agora toque na sua carta' : 'Agora toque na carta do outro jogador')
+    : using ? (!chosen ? 'Troque: toque numa sua e numa de outro' : chosen.theirs ? 'Agora toque na sua carta' : 'Agora toque na carta do outro jogador')
     : power ? `${names[turn!.player]} pode usar o ${power}`
     : view.drawn ? 'Toque numa carta sua para trocar, ou descarte'
     : isTaking ? 'Toque na sua carta que vai sair'

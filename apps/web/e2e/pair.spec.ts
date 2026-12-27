@@ -5,7 +5,7 @@ test('a pair out of turn, right and wrong, while another card lies on the discar
   await page.clock.install();
   await page.goto('/teste.html');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('6').click();
+  await button('5').click();
   // Deals until someone other than the first player holds a pair.
   for (let i = 0; ; i++) {
     expect(i).toBeLessThan(30);

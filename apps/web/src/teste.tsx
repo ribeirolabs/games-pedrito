@@ -7,7 +7,7 @@ import { problemText } from './texts.ts';
 import './styles.css';
 
 /** One device plays everyone, with no server. Only to try the rules out: here the page does hold every card. */
-const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu', 'Flor'];
+const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu'];
 /** One person plays for all, so there is more time. */
 const SETTINGS: Settings = { ...DEFAULT_SETTINGS, turn: 120 };
 const COUNTS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
