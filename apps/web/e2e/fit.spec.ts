@@ -49,3 +49,27 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
     await expect(page.locator('.card[aria-label*="arta "][data-face=down]')).toHaveCount(0);
     await fits('fim');
   });
+
+// The Claude app opens a page under its top bar, and moves it below the bar a moment later.
+test('the table follows when the space kept for a top bar turns into a smaller screen', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.clock.install();
+  await page.goto('/teste.html');
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await page.getByRole('button', { name: 'Começar' }).click();
+  const screen = (height: number, bar: number) => page.evaluate(([height, bar]) => {
+    document.getElementById('root')!.style.height = `${height}px`;
+    document.querySelector<HTMLElement>('.table')!.style.paddingTop = `${bar}px`;
+  }, [height, bar] as const);
+  const plate = async () => (await page.locator('.plate', { hasText: 'Beto' }).boundingBox())!.y;
+  await screen(874, 116);
+  await page.clock.runFor(2_500);
+  expect(await misfits(page)).toEqual([]);
+  const under = await plate();
+  for (const [height, bar, moved] of [[758, 0, 116], [758, 60, 56], [874, 116, 0]] as const) {
+    await screen(height, bar);
+    await page.clock.runFor(1_500);
+    expect(await misfits(page)).toEqual([]);
+    expect(Math.round(under - (await plate()))).toBe(moved);
+  }
+});

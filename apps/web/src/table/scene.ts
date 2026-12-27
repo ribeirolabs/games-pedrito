@@ -56,7 +56,7 @@ export class Scene {
   private readonly at: Record<'world' | 'felt' | 'stack' | 'ring' | 'holes' | 'cards' | 'plates' | 'said' | 'prompt' | 'actions' | 'slam' | 'special', HTMLElement>;
   private readonly plates = new Map<number, HTMLElement>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly watch: ResizeObserver;
+  private readonly watches: ResizeObserver[] = [];
   private frame = 0;
   private last = performance.now();
   private spare = 0;
@@ -103,14 +103,18 @@ export class Scene {
     root.addEventListener('pointerdown', () => { if (this.telling) this.telling.fast = true; });
     this.measure();
     this.update(props);
-    this.watch = new ResizeObserver(() => { this.measure(); this.arrange(); });
-    this.watch.observe(root);
+    // The size with its padding and the size without: when a phone's bar comes or goes, one of them may stay the same.
+    for (const box of ['border-box', 'content-box'] as const) {
+      const watch = new ResizeObserver(() => { this.measure(); this.arrange(); });
+      watch.observe(root, { box });
+      this.watches.push(watch);
+    }
     this.frame = requestAnimationFrame(this.tick);
   }
 
   destroy(): void {
     cancelAnimationFrame(this.frame);
-    this.watch.disconnect();
+    this.watches.forEach((w) => w.disconnect());
     this.timers.forEach(clearTimeout);
     this.run++;
     this.root.replaceChildren();
