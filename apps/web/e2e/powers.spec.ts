@@ -38,7 +38,9 @@ test('a 7, an 8 and a 9 on a small phone with six players', async ({ page }) => 
   await theirs.nth(2).click();
   await expect(said).toHaveText('Agora toque na sua carta');
   await page.screenshot({ path: 'test-results/especial-9.png' });
+  const who = await page.locator('nav [aria-pressed=true]').innerText();
   await mine.nth(0).click();
+  await page.locator('nav').getByRole('button', { name: who }).click(); // the page went on to the next player
   await expect(up).toHaveCount(0);
   await expect(said).toContainText('trocou uma carta com');
 });
