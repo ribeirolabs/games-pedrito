@@ -5,7 +5,7 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 3;
+const GAME_VERSION = 4;
 
 /**
  * memorize: everyone sees their own cards.
@@ -42,7 +42,7 @@ export type Move =
   | { type: 'discarded'; player: number; card: Card }
   /** A right quick discard, of one card or two. The last one is on top. */
   | { type: 'snapped'; player: number; slots: number[]; cards: Card[] }
-  /** Two of a kind, out of turn. */
+  /** Two of a kind, out of turn. They go under the top of the discard pile, which stays as it was. */
   | { type: 'paired'; player: number; slots: number[]; cards: Card[] }
   /** A wrong quick discard or pair. `extra` is where the penalty cards went. */
   | { type: 'missed'; player: number; slots: number[]; cards: Card[]; extra: number[] }
@@ -101,8 +101,8 @@ export type Action =
   | { type: 'pedrito'; turn: number }
   /** Quick discard of one card or two, in your turn or not. */
   | { type: 'snap'; discard: number; slots: Slots }
-  /** Two of a kind, only while it is someone else's turn and before their card lands. */
-  | { type: 'pair'; turn: number; slots: readonly [number, number] }
+  /** Two of a kind, whatever lies on the discard pile, at any time in someone else's turn. */
+  | { type: 'pair'; round: number; slots: readonly [number, number] }
   /** Ready for the next round. */
   | { type: 'next'; round: number };
 
@@ -237,15 +237,14 @@ function snap(g: Game, player: number, { discard, slots }: Extract<Action, { typ
   return throwCards(g, player, slots, 'snapped', (card) => matches(card, top), env);
 }
 
-/** Two cards of the same rank, whatever lies on the discard pile, while someone else is busy with their turn. */
-function pair(g: Game, player: number, { turn, slots }: Extract<Action, { type: 'pair' }>, env: Env): Outcome {
-  // The card they were ahead of has landed, or it is another turn by now.
-  if (g.phase !== 'turn' || turn !== g.turn) return 'ignored';
-  if (player === g.current) return 'bad-move';
-  // Until the next player draws, only the card on the discard pile counts.
-  if (g.window) return 'wait';
-  const first = g.players[player]!.slots[slots[0]];
-  return throwCards(g, player, slots, 'paired', (card) => !!first && matches(card, first), env);
+/** Two cards of the same rank, whatever lies on the discard pile and whether or not a quick discard is open. */
+function pair(g: Game, player: number, { round, slots }: Extract<Action, { type: 'pair' }>, env: Env): Outcome {
+  // Their own turn may have begun while this was on its way: no penalty.
+  if (g.phase !== 'turn' || round !== g.round || player === g.current) return 'ignored';
+  const [first, second] = slots.map((slot) => g.players[player]!.slots[slot]), top = g.discard.at(-1)!;
+  // Two that also match an open quick discard are one.
+  const isSnap = g.window !== null && !!first && !!second && matches(first, top) && matches(second, top);
+  return throwCards(g, player, slots, isSnap ? 'snapped' : 'paired', (card) => !!first && matches(card, first), env);
 }
 
 /** All of them right and they are gone, or any wrong and all are shown, go back and cost one penalty. */
@@ -257,7 +256,9 @@ function throwCards(g: Game, player: number, slots: readonly number[], type: 'sn
 
   if (cards.every(isRight)) {
     for (const slot of slots) {
-      land(g, me.slots[slot]!);
+      // A pair must not take the quick discard, or the card the next player may want, away from the others.
+      if (type === 'snapped') land(g, me.slots[slot]!);
+      else g.discard.splice(-1, 0, me.slots[slot]!);
       me.slots[slot] = null;
       cover(g, player, slot);
     }

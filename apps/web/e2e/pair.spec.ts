@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { room, type Player } from './player.ts';
 
-test('a pair out of turn, right and wrong', async ({ page }) => {
+test('a pair out of turn, right and wrong, while another card lies on the discard', async ({ page }) => {
   await page.clock.install();
   await page.goto('/teste.html');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -14,16 +14,16 @@ test('a pair out of turn, right and wrong', async ({ page }) => {
     await page.getByText('Opções').click();
     await page.getByLabel('Espiar todas as cartas').check();
     await page.clock.runFor(3_300);
-    const found = await page.locator('.player').evaluateAll((all) => all.flatMap((el) => {
+    const top = await page.getByLabel(/^Descarte:/).locator('b').textContent();
+    const found = await page.locator('.player').evaluateAll((all, top) => all.flatMap((el) => {
       const ranks = [...el.querySelectorAll('.card b')].map((b) => b.textContent);
       const a = ranks.findIndex((r, k) => ranks.indexOf(r) !== k);
       const odd = ranks.findIndex((r) => r !== ranks[a]);
-      return a < 0 || odd < 0 ? [] : [{ name: el.getAttribute('aria-label')!, pair: [ranks.indexOf(ranks[a]!), a], odd }];
-    })[0]);
+      return a < 0 || odd < 0 || ranks[a] === top ? [] : [{ name: el.getAttribute('aria-label')!, pair: [ranks.indexOf(ranks[a]!), a], odd }];
+    })[0], top);
     if (!found) { await button('Encerrar partida').click(); continue; }
 
     await page.getByText('Opções').click();
-    await page.getByRole('button', { name: 'Monte' }).click();
     await page.getByRole('navigation').getByRole('button', { name: found.name }).click();
     const card = (slot: number) => page.getByRole('button', { name: `Sua carta ${slot + 1}:` });
     await button('Descartar par').click();
@@ -36,7 +36,8 @@ test('a pair out of turn, right and wrong', async ({ page }) => {
     await card(found.pair[0]!).click();
     await card(found.pair[1]!).click();
     await expect(page.locator('.mine .gap')).toHaveCount(2);
-    await expect(page.locator('.said')).toContainText('descartou um par');
+    await expect(page.locator('.said')).toContainText('descartou um par de ');
+    await expect(page.getByLabel(/^Descarte:/).locator('b')).toHaveText(top!);
     return;
   }
 });

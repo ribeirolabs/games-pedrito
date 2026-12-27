@@ -1,4 +1,7 @@
-import type { Move } from '@pedrito/rules';
+import { rankOf, type Card, type Move } from '@pedrito/rules';
+
+const PAIR_NAME: Record<string, string> = { A: 'ases', T: '10', J: 'valetes', Q: 'damas', K: 'reis', X: 'curingas' };
+const pairName = (card: Card): string => PAIR_NAME[rankOf(card)] ?? rankOf(card);
 
 /** Why something didn't work, from the room or from the rules. */
 const PROBLEMS: Record<string, string> = {
@@ -21,7 +24,7 @@ const PROBLEMS: Record<string, string> = {
 };
 export const problemText = (code: string): string => PROBLEMS[code] ?? 'Algo deu errado.';
 
-/** What the last step was. Never names a card: the cards show themselves, for as long as they may be seen. */
+/** What the last step was. Names no card, except for a pair: that goes under the discard, where nobody would see it. */
 export function movesText(moves: readonly Move[], nameOf: (player: number) => string): string {
   return moves.flatMap((m) => {
     switch (m.type) {
@@ -29,7 +32,7 @@ export function movesText(moves: readonly Move[], nameOf: (player: number) => st
       case 'swapped': return m.from === 'pile' ? `${nameOf(m.player)} trocou uma carta` : `${nameOf(m.player)} pegou o descarte`;
       case 'discarded': return moves.some((x) => x.type === 'drew') ? `O tempo de ${nameOf(m.player)} acabou` : `${nameOf(m.player)} descartou`;
       case 'snapped': return `${nameOf(m.player)} ${m.slots.length === 2 ? 'descartou um par no descarte rápido' : 'acertou o descarte rápido'}`;
-      case 'paired': return `${nameOf(m.player)} descartou um par`;
+      case 'paired': return `${nameOf(m.player)} descartou um par de ${pairName(m.cards[0]!)}`;
       case 'missed': return `${nameOf(m.player)} errou${m.extra.length ? ` e comprou ${m.extra.length === 1 ? 'uma carta' : `${m.extra.length} cartas`}` : ''}`;
       case 'called': return `${nameOf(m.player)} chamou Pedrito!`;
       case 'passed': return `${nameOf(m.player)} passou a vez`;

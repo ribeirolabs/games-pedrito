@@ -23,8 +23,8 @@ const MOVED_MS = 1_500;
 /** How long a pair that came too late stays chosen: the tap already on its way must not become a quick discard. */
 const STALE_MS = 800;
 
-/** Choosing two cards. It holds on to what they were chosen for, so that a card landing in between is no wrong guess. */
-type Pairing = { first: number | null } & ({ type: 'snap'; discard: number } | { type: 'pair'; turn: number });
+/** Choosing two cards. In your own turn they go on the discard, otherwise they only have to match each other. */
+type Pairing = { first: number | null } & ({ type: 'snap'; discard: number } | { type: 'pair'; round: number });
 
 function useNow(every: number): number {
   const [now, setNow] = useState(Date.now);
@@ -71,7 +71,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
 
   // Four, because nobody goes below two.
   const canPair = view.phase === 'turn' && !view.drawn && (view.snapOpen || !mine) && !!me && me.slots.filter((c) => c !== null).length >= 4;
-  const stale = pairing !== null && !(pairing.type === 'snap' ? view.snapOpen && pairing.discard === discard?.id : turn?.id === pairing.turn && !view.snapOpen);
+  const stale = pairing !== null && !(pairing.type === 'snap' ? view.snapOpen && pairing.discard === discard?.id : view.phase === 'turn' && !mine && pairing.round === view.round);
   useEffect(() => {
     if (!stale) return;
     const timer = setTimeout(() => setPairing(null), STALE_MS);
@@ -79,8 +79,8 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   }, [stale]);
   const startPair = () => {
     setTaking(null);
-    if (view.snapOpen && discard) setPairing({ type: 'snap', discard: discard.id, first: null });
-    else if (turn) setPairing({ type: 'pair', turn: turn.id, first: null });
+    if (!mine) setPairing({ type: 'pair', round: view.round, first: null });
+    else if (discard) setPairing({ type: 'snap', discard: discard.id, first: null });
   };
   const choose = (p: Pairing, slot: number) => {
     if (stale) return setPairing(null);
@@ -89,7 +89,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
     played.current = Date.now();
     setPairing(null);
     const slots = [p.first, slot] as const;
-    send(p.type === 'snap' ? { type: 'snap', discard: p.discard, slots } : { type: 'pair', turn: p.turn, slots });
+    send(p.type === 'snap' ? { type: 'snap', discard: p.discard, slots } : { type: 'pair', round: p.round, slots });
   };
 
   const tap = (slot: number) => {
@@ -107,8 +107,8 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
     : view.phase === 'finished' ? 'Fim da partida'
     : mine ? 'Sua vez' : `Vez de ${names[turn?.player ?? 0]}`;
   const hint = view.phase !== 'turn' ? ''
-    : stale ? 'Tarde demais: outra carta caiu'
-    : pairing ? (pairing.first === null ? 'Toque nas duas cartas iguais' : 'Agora toque na outra')
+    : stale ? (pairing.type === 'snap' ? 'Tarde demais: outra carta caiu' : 'Agora é a sua vez')
+    : pairing ? (pairing.first === null ? (pairing.type === 'snap' ? 'Toque em duas cartas iguais à do descarte' : 'Toque nas duas cartas iguais') : 'Agora toque na outra')
     : view.drawn ? 'Toque numa carta sua para trocar, ou descarte'
     : isTaking ? 'Toque na sua carta que vai sair'
     : waiting && view.snapOpen ? 'Descarte rápido aberto'

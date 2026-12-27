@@ -47,7 +47,7 @@ test('settings from outside', () => {
 test('actions from outside', () => {
   expect(readAction({ type: 'swap', turn: 1, slot: 2, extra: 'x' })).toEqual({ type: 'swap', turn: 1, slot: 2 });
   expect(readAction({ type: 'snap', discard: 1, slots: [3] })).toEqual({ type: 'snap', discard: 1, slots: [3] });
-  expect(readAction({ type: 'pair', turn: 1, slots: [3, 0] })).toEqual({ type: 'pair', turn: 1, slots: [3, 0] });
-  for (const bad of [null, 'draw', {}, { type: 'draw' }, { type: 'swap', turn: 1 }, ...[-1, 0.5, '__proto__', [], [-1], [0.5], ['0'], [1, 1], [0, 1, 2]].flatMap((slots) => [{ type: 'snap', discard: 1, slots }, { type: 'pair', turn: 1, slots }]), { type: 'pair', turn: 1, slots: [1] }, { type: 'win' }])
+  expect(readAction({ type: 'pair', round: 1, slots: [3, 0] })).toEqual({ type: 'pair', round: 1, slots: [3, 0] });
+  for (const bad of [null, 'draw', {}, { type: 'draw' }, { type: 'swap', turn: 1 }, ...[-1, 0.5, '__proto__', [], [-1], [0.5], ['0'], [1, 1], [0, 1, 2]].flatMap((slots) => [{ type: 'snap', discard: 1, slots }, { type: 'pair', round: 1, slots }]), { type: 'pair', round: 1, slots: [1] }, { type: 'win' }])
     expect(readAction(bad)).toBeNull();
 });

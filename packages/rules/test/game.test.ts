@@ -299,26 +299,50 @@ describe('a pair out of turn', () => {
     expect(h.view(0).players[1]!.slots).not.toContain('7h');
   });
 
-  test('not in your own turn, and not while a quick discard is open', () => {
+  test('goes while a quick discard on another card is open, and leaves that open', () => {
+    const h = table({ hands: ['3s 4s 5s 6s', '2h 2d 8h Th', '9d 8c Kh Ks'], top: '9s' }), discard = h.game.discardId;
+    expect(h.say(1, { type: 'pair', slots: [0, 1] })).toBe('done');
+    expect(h.slots(1)).toEqual([null, null, '8h', 'Th']);
+    expect(h.view(2)).toMatchObject({ snapOpen: true, discard: { id: discard, card: '9s' } });
+    expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('done');
+  });
+
+  test('goes at any time in the turns of others', () => {
     const h = table(setup);
-    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('wait');
-    h.pass(3).say(0, { type: 'draw' });
-    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('bad-move');
-  });
-
-  test('once the card has landed it is too late, without a penalty', () => {
-    const h = thinking(), { turn } = h.game;
+    h.pass(3);
+    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('done'); // waiting for player 0 to draw
+    h.say(0, { type: 'draw' });
     h.say(0, { type: 'discard' });
-    expect(h.say(1, { type: 'pair', slots: [0, 1], turn })).toBe('late');
-    expect(h.slots(1)).toHaveLength(4);
+    expect(h.game.current).toBe(1);
+    expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('done'); // a card has just landed
   });
 
-  test('taking a discard that a pair just covered does nothing', () => {
-    const h = table({ ...setup, top: '8s' }).pass(3);
-    h.say(2, { type: 'snap', slots: [0] });
-    const discard = h.game.discardId;
+  test('a wrong one while a quick discard is open costs one card too', () => {
+    const h = table(setup);
+    h.say(1, { type: 'pair', slots: [0, 1] });
+    expect(h.slots(1)).toHaveLength(5);
+    expect(h.view(0).snapOpen).toBe(true);
+  });
+
+  test('one that matches the open quick discard is that quick discard', () => {
+    const h = table({ ...setup, top: '7s' });
+    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('done');
+    expect(h.game.moves[0]!.type).toBe('snapped');
+    expect(h.view(0).snapOpen).toBe(false);
+  });
+
+  test('not in your own turn or a later round, without a penalty', () => {
+    const h = thinking();
+    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('late');
+    expect(h.say(1, { type: 'pair', slots: [0, 1], round: h.game.round - 1 })).toBe('late');
+    expect([h.slots(0).length, h.slots(1).length]).toEqual([4, 4]);
+  });
+
+  test('the discard can still be taken after it', () => {
+    const h = table(setup).pass(3), discard = h.game.discardId;
     h.say(1, { type: 'pair', slots: [0, 2] });
-    expect(h.say(0, { type: 'take', slot: 0, discard })).toBe('late');
+    expect(h.say(0, { type: 'take', slot: 0, discard })).toBe('done');
+    expect(h.slots(0)[0]).toBe('Qs');
   });
 
   test('it needs four cards', () => {

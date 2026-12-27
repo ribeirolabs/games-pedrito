@@ -27,7 +27,7 @@ export function readAction(value: unknown): Action | null {
     case 'pair': {
       const read = readSlots(slots);
       if (type === 'snap') return isCount(discard) && read ? { type, discard, slots: read } : null;
-      return isCount(turn) && read?.length === 2 ? { type, turn, slots: read } : null;
+      return isCount(round) && read?.length === 2 ? { type, round, slots: read } : null;
     }
     case 'next':
       return isCount(round) ? { type, round } : null;
