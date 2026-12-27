@@ -90,7 +90,7 @@ export class Player {
 
 /** One of the lobby's rules. */
 export async function setRule(page: Page, label: string, value: string): Promise<void> {
-  const row = page.locator('.settings > div').filter({ hasText: label }), now = () => row.locator('output').innerText();
+  const row = page.locator('.settings dl > div').filter({ hasText: label }), now = () => row.locator('output').innerText();
   for (let i = 0; i < 40 && (await now()) !== value; i++) {
     await row.getByRole('button', { name: value === 'Não' || parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
   }

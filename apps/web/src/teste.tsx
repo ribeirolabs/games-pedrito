@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createGame, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, step, viewFor, wakeAt, type Game, type GameEvent, type GameView, type Settings } from '@pedrito/rules';
 import { Bots } from './bots.ts';
+import { Logo, Page } from './screens.tsx';
 import { SettingsForm } from './SettingsForm.tsx';
 import { Table } from './Table.tsx';
 import { problemText } from './texts.ts';
@@ -86,9 +87,9 @@ function Trial() {
 
   if (!game) {
     return (
-      <main className="page lobby">
+      <Page className="lobby">
         <section>
-          <h1>Pedrito: teste das regras</h1>
+          <Logo small />
           <div className="modes">{MODES.map(([key, label]) => <button key={key} type="button" aria-pressed={key === mode} onClick={() => choose(key)}>{label}</button>)}</div>
           <p>{mode === 'computer'
             ? 'Você joga com um, e o computador com os outros. Eles só sabem o que viram, e às vezes esquecem.'
@@ -98,7 +99,7 @@ function Trial() {
           <button type="button" className="main" onClick={start}>Começar</button>
         </section>
         <section><h2>Regras da sala</h2><SettingsForm value={settings} onChange={setSettings} /></section>
-      </main>
+      </Page>
     );
   }
 

@@ -4,7 +4,7 @@
 .symbols { position: absolute; width: 0; height: 0; }
 .table { --gold: #ffd466; position: absolute; inset: 0; overflow: clip; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #06372f; line-height: 1.2; }
 .trial .table { padding-bottom: 0; }
-.table button { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; }
+.table button { box-shadow: none; text-shadow: none; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; }
 .table .world, .table .cards, .table .holes, .table .plates, .table .dark, .effects { position: absolute; inset: 0; }
 .table .cards, .table .holes, .table .plates, .table .dark, .effects { pointer-events: none; }
 .effects { z-index: 40; width: 100%; height: 100%; }
@@ -62,18 +62,19 @@
 .ring { position: absolute; left: -80px; top: -104px; z-index: 4; width: 160px; height: 208px; padding: 9px; border-radius: 26px; opacity: 0; pointer-events: none; background: conic-gradient(var(--red) calc(var(--p, 1) * 1turn), #0006 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .table.open .ring { opacity: 1; }
 
-.plate { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2); padding: 2px; border-radius: 99px; background: linear-gradient(#6d625a, #241e1b); box-shadow: 0 3px 7px #000a; font-size: calc(var(--h) * .49); transition: transform .4s cubic-bezier(.2, 1.2, .3, 1); }
-.plate > div { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 3px 0 calc(var(--h) * .32); border-radius: 99px; overflow: hidden; background: linear-gradient(#2c2725, #100e0d); }
-.plate span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.plate b { flex: none; min-width: calc(var(--h) * .9); height: calc(100% - 6px); display: grid; place-items: center; padding: 0 calc(var(--h) * .14); border-radius: 99px; background: linear-gradient(#ffe39a, #e5a83a); color: #1b1204; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* The same paper as the faces of the cards, with the points in gold. Round it, the time left. */
+.plate { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2); padding: 2px; border-radius: 9px; background: #b9bfc7; box-shadow: 0 4px 7px #0009; font-size: calc(var(--h) * .49); transition: transform .5s cubic-bezier(.2, 1.2, .3, 1); }
+.plate > div { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-left: calc(var(--h) * .28); border-radius: 7px; overflow: hidden; background: linear-gradient(155deg, #fff 30%, #e4e9ee); color: #14161c; }
+.plate span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.plate b { flex: none; min-width: calc(var(--h) * 1.15); height: 100%; display: grid; place-items: center; padding: 0 calc(var(--h) * .14); background: linear-gradient(#ffe39a, #e5a83a); color: #1b1204; font-size: 1.12em; font-weight: 800; font-variant-numeric: tabular-nums; }
 .plate em { position: absolute; left: 50%; top: calc(100% - 7px); transform: translateX(-50%); padding: 3px 7px; border-radius: 9px; background: #565d66; font-size: 12px; font-style: normal; font-weight: 700; line-height: 1; white-space: nowrap; }
 .plate em:empty { display: none; }
-.plate.on { background: conic-gradient(var(--gold) calc(var(--p, 1) * 1turn), #57431a 0); box-shadow: 0 0 16px 3px #ffc64a99, 0 3px 7px #000a; }
-.plate.sum b { background: linear-gradient(#fff, #cfd5dc); }
+.plate.on { padding: 3px; background: conic-gradient(var(--gold) calc(var(--p, 1) * 1turn), #57431a 0); box-shadow: 0 0 16px 4px #ffc64ab0, 0 4px 7px #0009; }
+.plate.sum b { background: #14161c; color: #fff; }
 .plate.off > div { filter: grayscale(1) brightness(.72); }
-.plate.caller { background: linear-gradient(#ff8b96, #a30d20); box-shadow: 0 0 18px 4px #ff2b40aa; }
+.plate.caller { padding: 3px; background: #ff2b40; box-shadow: 0 0 18px 4px #ff2b40aa; }
 .plate.caller em { background: var(--red); }
-.plate.wins { background: linear-gradient(#fff3c0, #e2a02b); box-shadow: 0 0 22px 6px #ffc64ab0; }
+.plate.wins { padding: 3px; background: #ffc64a; box-shadow: 0 0 22px 6px #ffc64ab0; }
 
 .table .said { position: absolute; z-index: 30; left: 52px; right: 52px; top: calc(env(safe-area-inset-top) + 7px); min-height: 32px; display: grid; place-items: center; pointer-events: none; }
 .said span { padding: 8px 14px; border-radius: 17px; background: #0009; box-shadow: inset 0 0 0 1px #ffffff1f; font-size: 13px; line-height: 1.1; text-align: center; }
@@ -103,6 +104,7 @@
 .pop.gold { color: var(--gold); }
 .pop.red { color: #ff5063; }
 
+.open-menu, .open-menu:not(:disabled):active { box-shadow: none; }
 .open-menu { position: absolute; z-index: 33; left: 5px; top: calc(env(safe-area-inset-top) + 1px); width: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .open-menu svg { width: 26px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 2px 2px #000); }
 .alerts { position: absolute; z-index: 50; left: 52px; right: 52px; top: calc(env(safe-area-inset-top) + 4px); display: grid; justify-content: center; pointer-events: none; }
@@ -120,3 +122,15 @@
 .table.big .actions .red { font-size: 24px; }
 .big ~ .after { bottom: calc(env(safe-area-inset-bottom) + 14px); }
 .table.big .pop { font-size: 44px; }
+
+/* Someone else is looking at a card. */
+.card.watched .glow { opacity: 1; box-shadow: 0 0 0 7px #7fe9ff, 0 0 34px 14px #22b8ff; }
+.watches { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.watches div > * { position: absolute; left: 0; top: 0; }
+.watches i { height: 4px; margin-top: -2px; border-radius: 4px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, #7fe9ff 0 9px, #0000 9px 17px) 0 / 17px; filter: drop-shadow(0 0 5px #22b8ff); animation: watch .45s linear infinite; }
+.watches svg { filter: drop-shadow(0 2px 3px #000a); }
+.watches b { padding: 5px 9px; border-radius: 99px; background: #0b6fa8; box-shadow: 0 0 0 2px #7fe9ff, 0 4px 9px #000a; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.watches .yours b { background: var(--red); box-shadow: 0 0 0 2px #fff, 0 4px 9px #000a; font-size: 15px; }
+.table.big .watches b { font-size: 17px; }
+@keyframes watch { to { background-position-x: 17px; } }
+@media (prefers-reduced-motion: reduce) { .watches i { animation: none; } }

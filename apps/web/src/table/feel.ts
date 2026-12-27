@@ -6,7 +6,7 @@ const FEEL = calm ? { k: 170, d: 26, tilt: 0 } : { k: 330, d: 25, tilt: 1 };
 export const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
 /** Where a card should be. `w`: its width on the table. */
-export interface Target { x: number; y: number; w: number; rot: number; up: boolean; z: number; slow?: boolean }
+export interface Target { x: number; y: number; w: number; rot: number; up: boolean; z: number; /** Glides there, for cards that come closer to be looked at. */ slow?: boolean }
 export interface Place { x: number; y: number; w: number }
 
 type Spring = 'x' | 'y' | 'w' | 'rot' | 'flip' | 'bump';
@@ -63,9 +63,9 @@ export class Body {
     const t = this.to;
     if (!t) return;
     if (this.hold) { if (now < this.hold) return; this.hold = 0; this.sound?.(); this.sound = null; }
-    const { k, d, tilt } = FEEL, move = t.slow ? k * .55 : k;
+    const { k, d, tilt } = FEEL, glide = t.slow && !calm, move = glide ? 95 : k, brake = glide ? 19.5 : d;
     const go = (s: Spring, to: number, kk: number, dd: number) => { this.v[s] += ((to - this[s]) * kk - this.v[s] * dd) * dt; this[s] += this.v[s] * dt; };
-    go('x', t.x, move, d); go('y', t.y, move, d); go('w', t.w, k, d);
+    go('x', t.x, move, brake); go('y', t.y, move, brake); go('w', t.w, move, brake);
     go('rot', t.rot + clamp(this.v.x * .014, -24, 24) * tilt, k * .8, d * .8);
     go('flip', t.up ? 180 : 0, 190, 21); go('bump', 0, 260, 15);
     if (this.wipe && now > this.wipe) { this.wipe = 0; paintFace(this.face, this.card = null, false); }

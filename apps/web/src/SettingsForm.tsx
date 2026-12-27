@@ -4,13 +4,20 @@ import { SETTING_LABELS } from './texts.ts';
 
 /** 0 or 1. */
 const YES_NO: ReadonlySet<keyof Settings> = new Set(['jokers', 'queen', 'powers']);
-const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
+const GROUPS: readonly (readonly [string, readonly (keyof Settings)[]])[] = [
+  ['Cartas', ['seen', 'decks', 'jokers', 'queen', 'powers']],
+  ['Tempos', ['memorize', 'choose', 'turn', 'snap', 'expose', 'power', 'peek']],
+  ['Pontos', ['snapPenalty', 'callPenalty', 'pointLimit']],
+];
+// A new setting must get a place in one of them.
+const MISSING = Object.keys(DEFAULT_SETTINGS).filter((key) => !GROUPS.some(([, keys]) => (keys as string[]).includes(key)));
+if (MISSING.length) throw new Error(`Settings in no group: ${MISSING}`);
 
 /** The options come from the rules. Without `onChange` it only shows them. */
 export function SettingsForm({ value, onChange }: { value: Settings; onChange?: (next: Settings) => void }) {
   return (
-    <dl className="settings">
-      {KEYS.map((key) => {
+    <div className="settings">{GROUPS.map(([title, keys]) => <section key={title}><h3>{title}</h3><dl>
+      {keys.map((key) => {
         const [label, unit] = SETTING_LABELS[key], { min, max, step } = SETTINGS_RANGE[key], n = value[key];
         const button = (by: number, sign: string, word: string) => onChange && (
           <button type="button" aria-label={`${label}: ${word}`} disabled={n + by < min || n + by > max} onClick={() => onChange({ ...value, [key]: n + by })}>{sign}</button>
@@ -22,7 +29,7 @@ export function SettingsForm({ value, onChange }: { value: Settings; onChange?: 
           </div>
         );
       })}
-    </dl>
+    </dl></section>)}</div>
   );
 }
 

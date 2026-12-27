@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { readCode } from '@ribeirolabs/multiplayer';
 import { newRoom, savedName } from '@ribeirolabs/multiplayer/client';
 import { useRoom } from '@ribeirolabs/multiplayer/react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@pedrito/rules';
 import { game, type RoomAction, type RoomView } from './room.ts';
+import { CHIPS, CodeCards, Logo, Page } from './screens.tsx';
 import { SettingsForm, useDraft } from './SettingsForm.tsx';
 import { Table } from './Table.tsx';
 import { problemText } from './texts.ts';
@@ -64,17 +65,21 @@ function Home({ onEnter }: { onEnter: (code: string, name: string) => void }) {
     else onEnter(answer.code, name.trim());
   };
   return (
-    <main className="page">
-      <h1>Pedrito</h1>
-      <p>Decore suas cartas, livre-se dos pontos e chame Pedrito na hora certa. De 2 a {MAX_PLAYERS} jogadores.</p>
-      <form onSubmit={enter}>
-        <label>Seu apelido<input id="name" value={name} maxLength={12} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
-        <label>Código da sala<input id="code" className="code" value={code} maxLength={4} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
-        <button className={invited ? 'main' : undefined} disabled={noName || code.trim().length < 4}>Entrar na sala</button>
-        <button type="button" className={invited ? undefined : 'main'} disabled={noName || busy} onClick={create}>Criar uma sala</button>
-      </form>
-      <p className="problem" role="alert">{problem && problemText(problem)}</p>
-    </main>
+    <Page className="home">
+      <Logo />
+      <div className="panel">
+        <p>{invited ? <>Você foi convidado para a sala <b className="code">{invited}</b>.</> : `Decore suas cartas, livre-se dos pontos e chame Pedrito na hora certa. De 2 a ${MAX_PLAYERS} jogadores.`}</p>
+        <form onSubmit={enter}>
+          <label>Seu apelido<input id="name" value={name} maxLength={12} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
+          {!invited && <button type="button" className="main" disabled={noName || busy} onClick={create}>{busy ? 'Criando…' : 'Criar uma sala'}</button>}
+          {!invited && <p className="or">ou entre na sala de alguém</p>}
+          <label>Código da sala<input id="code" className="code" value={code} maxLength={4} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
+          <button className={invited ? 'main' : undefined} disabled={noName || code.trim().length < 4}>Entrar na sala</button>
+          {invited && <button type="button" disabled={noName || busy} onClick={create}>Criar outra sala</button>}
+        </form>
+        <p className="problem" role="alert">{problem && problemText(problem)}</p>
+      </div>
+    </Page>
   );
 }
 
@@ -84,24 +89,27 @@ function Room({ code, name, onExit }: { code: string; name: string; onExit: () =
 
   if (link === 'closed') {
     return (
-      <main className="page">
-        <h1>Pedrito</h1>
-        <p>{why ?? 'Você saiu da sala.'}</p>
-        {problem === 'elsewhere' && <button type="button" className="main" onClick={retry}>Jogar aqui</button>}
-        <button type="button" onClick={onExit}>Voltar ao início</button>
-      </main>
+      <Page className="home">
+        <Logo />
+        <div className="panel">
+          <p className="notice" role="alert">{why ?? 'Você saiu da sala.'}</p>
+          {problem === 'elsewhere' && <button type="button" className="main" onClick={retry}>Jogar aqui</button>}
+          <button type="button" onClick={onExit}>Voltar ao início</button>
+        </div>
+      </Page>
     );
   }
-  if (!room || !view) return <main className="page"><h1>Pedrito</h1><p role="status">Entrando na sala {code}…</p></main>;
+  if (!room || !view) return <Page className="home"><Logo /><p className="notice" role="status">Entrando na sala {code}…</p></Page>;
 
   const isHost = room.creator === room.you;
   const seatOf = (id: string) => room.seats.find((s) => s.id === id);
   const people = (
     <ul className="people">
-      {view.people.map(({ id, name }) => {
+      {view.people.map(({ id, name }, i) => {
         const seat = seatOf(id);
         return (
           <li key={id}>
+            <i aria-hidden="true" data-letter={name.slice(0, 1).toUpperCase()} style={{ '--chip': CHIPS[i % CHIPS.length] } as CSSProperties} />
             <span>{name}{id === room.you && ' (você)'}</span>
             <small>{!seat ? 'saiu' : !seat.connected ? 'sem sinal' : id === room.creator ? 'anfitrião' : ''}</small>
             {isHost && seat && id !== room.you && id !== room.owner && <button type="button" onClick={() => remove(id)}>Tirar</button>}
@@ -127,23 +135,26 @@ function Lobby({ code, view, isHost, people, alert, send, leave }: { code: strin
   const { settings, change, flush } = useDraft(view.settings, (next) => send({ type: 'settings', settings: next }));
   const few = view.people.length < MIN_PLAYERS;
   return (
-    <main className="page lobby">
+    <Page className="lobby">
       {alert}
       <section>
-        <h1>Sala <span className="code">{code}</span></h1>
+        <h1>Sala</h1>
+        <CodeCards code={code} />
         <Invite code={code} />
         <h2>Jogadores <small>{view.people.length} de {MAX_PLAYERS}</small></h2>
         {people}
+        {/* Each free place, so that it shows how many more fit. */}
+        <div className="free" aria-hidden="true">{Array.from({ length: MAX_PLAYERS - view.people.length }, (_, i) => <i key={i} />)}</div>
         {isHost
           ? <button type="button" className="main" disabled={few} onClick={() => { flush(); send({ type: 'start' }); }}>{few ? 'Esperando mais jogadores' : 'Começar'}</button>
-          : <p>Esperando o anfitrião começar.</p>}
-        <button type="button" onClick={leave}>Sair da sala</button>
+          : <p className="notice">Esperando o anfitrião começar.</p>}
+        <button type="button" className="quiet" onClick={leave}>Sair da sala</button>
       </section>
       <section>
         <h2>Regras da sala</h2>
         <SettingsForm value={isHost ? settings : view.settings} onChange={isHost ? change : undefined} />
       </section>
-    </main>
+    </Page>
   );
 }
 

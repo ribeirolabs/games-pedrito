@@ -26,7 +26,7 @@ export interface Layout {
 /** `full`: someone at the side of the piles has so many cards that the piles must leave them room. */
 export function layoutFor(width: number, height: number, safeTop: number, safeBottom: number, others: number, full: boolean): Layout {
   const W = width, H = height, n = others, wide = W > H * 1.1, big = Math.min(W, H) >= 600;
-  const top = safeTop + (big ? 58 : 46), button = big ? 62 : 50, plate = big ? 38 : 27, foot = H - safeBottom - button - (big ? 20 : 13);
+  const top = safeTop + (big ? 58 : 46), button = big ? 62 : 50, plate = big ? 40 : 29, foot = H - safeBottom - button - (big ? 20 : 13);
   const mw = Math.min((W - 22) / 4 - 6, (H - safeTop - safeBottom) * .152 / RATIO), handHeight = 2 * mw * RATIO + mw * .075;
   const handY = foot - plate - (big ? 12 : 5) - handHeight, promptHeight = big ? 74 : 40, plateWidth = big ? 176 : Math.min(118, W / 3 - 5);
 
