@@ -26,15 +26,15 @@ export interface Layout {
 /** `full`: someone at the side of the piles has so many cards that the piles must leave them room. */
 export function layoutFor(width: number, height: number, safeTop: number, safeBottom: number, others: number, full: boolean): Layout {
   const W = width, H = height, n = others, wide = W > H * 1.1, big = Math.min(W, H) >= 600;
-  const top = safeTop + (big ? 58 : 46), button = big ? 62 : 50, plate = big ? 40 : 29, foot = H - safeBottom - button - (big ? 20 : 13);
+  const top = safeTop + (big ? 58 : 46), button = big ? 62 : 50, plate = big ? 31 : 22, foot = H - safeBottom - button - (big ? 20 : 13);
   const mw = Math.min((W - 22) / 4 - 6, (H - safeTop - safeBottom) * .152 / RATIO), handHeight = 2 * mw * RATIO + mw * .075;
-  const handY = foot - plate - (big ? 12 : 5) - handHeight, promptHeight = big ? 74 : 40, plateWidth = big ? 176 : Math.min(118, W / 3 - 5);
+  const handY = foot - plate - (big ? 12 : 5) - handHeight, promptHeight = big ? 74 : 40, plateWidth = big ? 142 : 101;
 
   // Four opponents sit two by two at the sides on an upright screen. Otherwise all are in one row.
   const side = !wide && n >= 4, across = side ? 2 : n, area = handY - promptHeight - top - plate / 2;
   const pileHeight = Math.min(mw * RATIO * 1.2, area / 2);
   const room = side ? area * (big ? .4 : .47) : wide ? area - 8 : Math.max(area - pileHeight - 26, area / 2);
-  const w = Math.min((side && !big ? Math.min((W - 8) / 3, 112) : (W - 16) / Math.max(across, wide ? 4 : 2.6)) / 4 - 3, (room - plate - 9) / 2 / RATIO - 1, mw * .8);
+  const w = Math.min((side && !big ? Math.min((W - 8) / 3, 126) : (W - 16) / Math.max(across, wide ? 4 : 2.6)) / 4 - 3, (room - plate - 9) / 2 / RATIO - 1, mw * .8);
   const span = 4 * w + 9, row = Math.min(room, (plate + 2.95 * w + 12) * (big ? 1.2 : 1.12)), edge = span / 2 + (big ? 26 : 5);
   const drop = wide ? Math.max(0, room - plate - 2.8 * w - 20) * .3 : 0;
   const seats = side
@@ -57,8 +57,8 @@ export function layoutFor(width: number, height: number, safeTop: number, safeBo
 /** Everyone in `players` in a grid between `from` and `to`, with cards big enough for a finger. By player: the middle of their plate. `most`: the places in the longest hand. `gap`: between a plate and its cards. */
 export function gridFor(l: Layout, players: readonly number[], from: number, to: number, most: number, gap: number): Map<number, Place> {
   const cols = players.length === 1 ? 1 : l.wide ? 3 : 2, rows = Math.ceil(players.length / cols), cw = (l.width - 8) / cols, ch = (to - from) / rows;
-  // Up to four cards leave the outer columns empty.
-  const w = Math.min((cw - 6) / (most > 4 ? 4 : 2) - 3, (ch - l.plate - gap - 10) / 2 / RATIO - 1, l.me.w * 1.1), body = l.plate + gap + 2 + 2 * w * RATIO;
+  // Up to four cards leave the outer columns empty. Then the hands need a gap between them, to see whose is whose.
+  const w = Math.min((most > 4 ? (cw - 6) / 4 : (cw - 34) / 2) - 3, (ch - l.plate - gap - 10) / 2 / RATIO - 1, l.me.w * 1.1), body = l.plate + gap + 2 + 2 * w * RATIO;
   return new Map(players.map((p, i) => {
     const r = Math.floor(i / cols), inRow = Math.min(cols, players.length - r * cols);
     return [p, { x: l.width / 2 + (i % cols - (inRow - 1) / 2) * cw, y: from + r * ch + (ch - body) / 2 + l.plate / 2, w }];
