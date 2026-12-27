@@ -255,7 +255,7 @@ describe('the quick discard', () => {
   });
 });
 
-describe('a pair out of turn', () => {
+describe('a pair', () => {
   const setup = { hands: ['2s 3s 4s 5s', '7h 9h 7d Th', '8d 8c Kh Ks'], top: 'Qs', next: '6h' };
   /** Player 0 has drawn and is thinking. */
   const thinking = (settings = {}) => {
@@ -331,11 +331,28 @@ describe('a pair out of turn', () => {
     expect(h.view(0).snapOpen).toBe(false);
   });
 
-  test('not in your own turn or a later round, without a penalty', () => {
+  test('goes in your own turn too, before and after drawing, and does not use it up', () => {
+    const h = table({ hands: ['2s 2h 5s 5h 9c Jc', '7h 9h 7d Th'], top: 'Qs', next: '6h' });
+    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('done');
+    h.pass(3);
+    expect(h.say(0, { type: 'draw' })).toBe('done');
+    expect(h.say(0, { type: 'pair', slots: [2, 3] })).toBe('done');
+    expect(h.slots(0)).toEqual([null, null, null, null, '9c', 'Jc']);
+    expect(h.game).toMatchObject({ current: 0, drawn: '6h' });
+    expect(h.say(0, { type: 'swap', slot: 4 })).toBe('done');
+  });
+
+  test('a wrong one in your own turn costs a card, but not the turn', () => {
     const h = thinking();
-    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('late');
+    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('done');
+    expect(h.slots(0)).toHaveLength(5);
+    expect(h.game).toMatchObject({ current: 0, drawn: '6h' });
+  });
+
+  test('not in a later round, without a penalty', () => {
+    const h = thinking();
     expect(h.say(1, { type: 'pair', slots: [0, 1], round: h.game.round - 1 })).toBe('late');
-    expect([h.slots(0).length, h.slots(1).length]).toEqual([4, 4]);
+    expect(h.slots(1)).toHaveLength(4);
   });
 
   test('the discard can still be taken after it', () => {

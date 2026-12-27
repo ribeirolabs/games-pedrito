@@ -20,11 +20,9 @@ const ACROSS = 4;
 /** A second tap on the card just played would otherwise be a wrong quick discard. */
 const DOUBLE_TAP_MS = 400;
 const MOVED_MS = 1_500;
-/** How long a pair that came too late stays chosen: the tap already on its way must not become a quick discard. */
-const STALE_MS = 800;
 
-/** Choosing two cards. In your own turn they go on the discard, otherwise they only have to match each other. */
-type Pairing = { first: number | null } & ({ type: 'snap'; discard: number } | { type: 'pair'; round: number });
+/** Choosing two cards that match each other. */
+type Pairing = { round: number; first: number | null };
 
 function useNow(every: number): number {
   const [now, setNow] = useState(Date.now);
@@ -57,7 +55,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   /** The card of the discard pile they are about to take. */
   const [taking, setTaking] = useState<number | null>(null);
   const [asking, setAsking] = useState<number | null>(null);
-  const [pairing, setPairing] = useState<Pairing | null>(null);
+  const [paired, setPairing] = useState<Pairing | null>(null);
   /** For a 9: the two cards, chosen in any order. */
   const [trade, setTrade] = useState<{ turn: number; slot?: number; theirs?: { player: number; slot: number } } | null>(null);
   const played = useRef(0);
@@ -72,13 +70,8 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   const me = players[you], caller = view.result?.caller ?? null;
 
   // Four, because nobody goes below two.
-  const canPair = !using && view.phase === 'turn' && !view.drawn && (view.snapOpen || !mine) && !!me && me.slots.filter((c) => c !== null).length >= 4;
-  const stale = pairing !== null && !(pairing.type === 'snap' ? view.snapOpen && pairing.discard === discard?.id : view.phase === 'turn' && !mine && pairing.round === view.round);
-  useEffect(() => {
-    if (!stale) return;
-    const timer = setTimeout(() => setPairing(null), STALE_MS);
-    return () => clearTimeout(timer);
-  }, [stale]);
+  const canPair = !using && view.phase === 'turn' && !!me && me.slots.filter((c) => c !== null).length >= 4;
+  const pairing = canPair && paired?.round === view.round ? paired : null;
   useEffect(() => {
     // The card they had chosen is someone else's now.
     if (view.moves.some((m) => m.type === 'traded' && (m.player === you || m.target === you))) setPairing(null);
@@ -95,17 +88,14 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
   };
   const startPair = () => {
     setTaking(null);
-    if (!mine) setPairing({ type: 'pair', round: view.round, first: null });
-    else if (discard) setPairing({ type: 'snap', discard: discard.id, first: null });
+    setPairing({ round: view.round, first: null });
   };
   const choose = (p: Pairing, slot: number) => {
-    if (stale) return setPairing(null);
     if (p.first === null) return setPairing({ ...p, first: slot });
     if (p.first === slot) return setPairing({ ...p, first: null });
     played.current = Date.now();
     setPairing(null);
-    const slots = [p.first, slot] as const;
-    send(p.type === 'snap' ? { type: 'snap', discard: p.discard, slots } : { type: 'pair', round: p.round, slots });
+    send({ type: 'pair', round: p.round, slots: [p.first, slot] });
   };
 
   const tap = (slot: number) => {
@@ -124,8 +114,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
     : view.phase === 'finished' ? 'Fim da partida'
     : mine ? 'Sua vez' : `Vez de ${names[turn?.player ?? 0]}`;
   const hint = view.phase !== 'turn' ? ''
-    : stale ? (pairing.type === 'snap' ? 'Tarde demais: outra carta caiu' : 'Agora é a sua vez')
-    : pairing ? (pairing.first === null ? (pairing.type === 'snap' ? 'Toque em duas cartas iguais à do descarte' : 'Toque nas duas cartas iguais') : 'Agora toque na outra')
+    : pairing ? (pairing.first === null ? 'Toque nas duas cartas iguais' : 'Agora toque na outra')
     : using === '7' ? 'Toque numa carta sua para ver'
     : using === '8' ? 'Toque numa carta de outro jogador para ver'
     : using ? (!chosen ? 'Troque: toque numa sua e numa de outro' : chosen.theirs ? 'Agora toque na sua carta' : 'Agora toque na carta do outro jogador')
@@ -195,7 +184,7 @@ export function Table({ view, names, offset, send, note, after }: TableProps) {
             {view.phase === 'finished' && after}
             {view.drawn && turn && <button type="button" className="main" onClick={() => { played.current = Date.now(); send({ type: 'discard', turn: turn.id }); }}>Descartar a comprada</button>}
             {using && turn && <button type="button" onClick={() => act({ type: 'skip', turn: turn.id })}>Pular</button>}
-            {(canPair || pairing) && !isAsking && <button type="button" aria-pressed={pairing !== null} onClick={() => (pairing ? setPairing(null) : startPair())}>{pairing ? 'Cancelar par' : 'Descartar par'}</button>}
+            {canPair && !isAsking && <button type="button" aria-pressed={pairing !== null} onClick={() => (pairing ? setPairing(null) : startPair())}>{pairing ? 'Cancelar par' : 'Descartar par'}</button>}
             {choosing && !pairing && (isAsking
               ? <><button type="button" className="main" onClick={() => { setAsking(null); send({ type: 'pedrito', turn: turn.id }); }}>Confirmar Pedrito!</button><button type="button" onClick={() => setAsking(null)}>Voltar</button></>
               : <button type="button" disabled={!free} onClick={() => setAsking(turn.id)}>Pedrito!</button>)}
