@@ -21,7 +21,7 @@ async function until(page: Page, rank: string): Promise<void> {
     await page.clock.runFor(300);
     const drawn = await page.getByLabel(/^Carta comprada:/).locator('b').textContent();
     await button('Descartar esta').click();
-    if (drawn === rank) return page.clock.runFor(4_500);
+    if (drawn === rank) return page.clock.runFor(2_600); // no wait for the quick discard
     const no = page.getByRole('button', { name: 'Não quero' });
     if (await no.count()) await no.click();
   }
@@ -53,7 +53,7 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
     await page.clock.runFor(900);
     expect(await misfits(page)).toEqual([]);
     await page.screenshot({ path: `test-results/especial-${rank}-vendo.png` });
-    await page.clock.runFor(5_100);
+    if (rank === '7') await page.clock.runFor(2_300); else await page.getByRole('button', { name: 'Já vi' }).click();
     await expect(up).toHaveCount(0);
     await expect(page.locator('.looking, .watched, .eye')).toHaveCount(0);
   }

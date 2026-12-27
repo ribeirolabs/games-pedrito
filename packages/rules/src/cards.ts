@@ -19,8 +19,7 @@ export const matches = (a: Card, b: Card): boolean => rankOf(a) === rankOf(b);
 /** `queen`: 1 when the queen of spades is worth 0. */
 export function pointsOf(card: Card, { queen }: { queen: number }): number {
   if (queen && card === 'Qs') return 0;
-  const rank = rankOf(card);
-  return rank === 'K' ? 10 : RANKS.indexOf(rank) + 1;
+  return Math.min(RANKS.indexOf(rankOf(card)) + 1, 10);
 }
 
 /** A whole number from 0 up to, not including, `below`. The server passes a cryptographic one, tests a repeatable one. */

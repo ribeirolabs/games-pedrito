@@ -5,7 +5,7 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 8;
+const GAME_VERSION = 9;
 
 /**
  * choose: everyone picks which of their own cards to see. Nothing is shown yet.
@@ -88,8 +88,10 @@ export interface Game {
   current: number;
   /** Drawn by `current`, not placed yet. */
   drawn: Card | null;
-  /** `current` just discarded this one and may use it. Then their turn is over. */
+  /** `current` just discarded this one and may use it. Everyone else waits, and the quick discard on it opens once that is over, with their turn. */
   power: Power | null;
+  /** `current` used a 7 or 8 and is seeing the card. Everyone still waits. */
+  looking: boolean;
   /** When this phase or turn ends by itself, ms. null when no clock runs. In `reveal` that means too few players to go on. */
   deadline: number | null;
   /** Shown to everyone for a moment after a wrong quick discard. */
@@ -123,7 +125,7 @@ export type Action =
   | { type: 'peek'; turn: number; target: number; slot: number }
   /** With a 9: your `slot` for `other` of `target`. */
   | { type: 'trade'; turn: number; slot: number; target: number; other: number }
-  /** Leave the 7, 8 or 9 unused. */
+  /** Leave the 7, 8 or 9 unused, or stop looking before the time is up. */
   | { type: 'skip'; turn: number }
   /** Quick discard of one card or two, in your turn or not. */
   | { type: 'snap'; discard: number; slots: Slots }
@@ -160,7 +162,7 @@ export function createGame(players: number, settings: Settings, env: Env): Game 
   const game: Game = {
     v: GAME_VERSION, phase: 'memorize', settings: { ...settings }, round: 0, first: env.randomInt(players),
     players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, out: false, ready: false, seeing: [] })),
-    pile: [], discard: [], discardId: 0, window: null, turn: 0, current: 0, drawn: null, power: null, deadline: null, exposed: [], peeks: [], traded: [], result: null, moves: [],
+    pile: [], discard: [], discardId: 0, window: null, turn: 0, current: 0, drawn: null, power: null, looking: false, deadline: null, exposed: [], peeks: [], traded: [], result: null, moves: [],
   };
   deal(game, env);
   return game;
@@ -217,6 +219,12 @@ function act(g: Game, player: number, a: Action, env: Env): Outcome {
   if (g.phase !== 'turn' || a.turn !== g.turn) return 'ignored';
   if (g.current !== player) return 'not-your-turn';
   if (g.power) return usePower(g, player, a, env);
+  if (g.looking) {
+    if (a.type !== 'skip') return 'ignored';
+    g.peeks = [];
+    nextTurn(g, env);
+    return 'done';
+  }
   switch (a.type) {
     case 'draw':
       if (g.drawn || !canDraw(g)) return 'bad-move';
@@ -272,13 +280,16 @@ function look(g: Game, player: number, { round, slots }: Extract<Action, { type:
   return 'done';
 }
 
-/** The 7, 8 or 9 they just discarded, once. The quick discard on it goes on meanwhile. */
+/** The 7, 8 or 9 they just discarded, once. */
 function usePower(g: Game, player: number, a: Action, env: Env): Outcome {
   if (a.type === 'skip') g.moves.push({ type: 'skipped', player });
   else if (a.type === 'peek' && g.power !== '9') {
     if (!g.players[a.target]?.slots[a.slot] || (a.target === player) !== (g.power === '7')) return 'bad-move';
-    g.peeks.push({ viewer: player, player: a.target, slot: a.slot, until: env.now + g.settings.peek * SECOND });
+    const until = env.now + g.settings.peek * SECOND;
+    g.peeks.push({ viewer: player, player: a.target, slot: a.slot, until });
     g.moves.push({ type: 'peeked', player, target: a.target, slot: a.slot });
+    Object.assign(g, { power: null, looking: true, deadline: until });
+    return 'done';
   } else if (a.type === 'trade' && g.power === '9') {
     const mine = g.players[player]!.slots, theirs = g.players[a.target]?.slots;
     if (!theirs || a.target === player || !mine[a.slot] || !theirs[a.other]) return 'bad-move';
@@ -303,7 +314,7 @@ function snap(g: Game, player: number, { discard, slots }: Extract<Action, { typ
 
 /** Two cards of the same rank, whatever lies on the discard pile and whether or not a quick discard is open. */
 function pair(g: Game, player: number, { round, slots }: Extract<Action, { type: 'pair' }>, env: Env): Outcome {
-  if (g.phase !== 'turn' || round !== g.round) return 'ignored';
+  if (g.phase !== 'turn' || round !== g.round || isPaused(g)) return 'ignored';
   const [first, second] = slots.map((slot) => g.players[player]!.slots[slot]), top = g.discard.at(-1)!;
   // Two that also match an open quick discard are one.
   const isSnap = g.window !== null && !!first && !!second && matches(first, top) && matches(second, top);
@@ -367,6 +378,7 @@ function discardDrawn(g: Game, env: Env, byHand = false): void {
   const rank = rankOf(card);
   if (byHand && g.settings.powers && (rank === '7' || rank === '8' || rank === '9')) {
     g.power = rank;
+    g.window = null;
     g.deadline = env.now + (g.players[g.current]!.present ? g.settings.power : AWAY_SECONDS) * SECOND;
   } else nextTurn(g, env);
 }
@@ -385,6 +397,9 @@ function land(g: Game, card: Card, env?: Env): void {
   g.discardId++;
   g.window = env ? { until: env.now + g.settings.snap * SECOND } : null;
 }
+
+/** Someone is using a 7, 8 or 9. */
+const isPaused = (g: Game): boolean => g.power !== null || g.looking;
 
 const mustWait = (g: Game, now: number): boolean => g.window !== null && now < g.window.until;
 
@@ -412,7 +427,7 @@ function draw(g: Game, env: Env): void {
 function deal(g: Game, env: Env): void {
   g.pile = shuffle(deckFor(g.settings), env.randomInt);
   for (const p of g.players) Object.assign(p, { slots: p.out ? [] : g.pile.splice(-CARDS_EACH), ready: false, seeing: [] });
-  Object.assign(g, { phase: 'choose', round: g.round + 1, discard: [], window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], result: null });
+  Object.assign(g, { phase: 'choose', round: g.round + 1, discard: [], window: null, drawn: null, power: null, looking: false, exposed: [], peeks: [], traded: [], result: null });
   g.deadline = env.now + g.settings.choose * SECOND;
   g.moves.push({ type: 'dealt' });
   // All of them: nothing to choose.
@@ -445,12 +460,14 @@ function open(g: Game, env: Env): void {
 
 function startTurn(g: Game, player: number, { now }: Env): void {
   const clock = g.players[player]!.present ? g.settings.turn : AWAY_SECONDS;
-  Object.assign(g, { phase: 'turn', turn: g.turn + 1, current: player, drawn: null, power: null });
+  Object.assign(g, { phase: 'turn', turn: g.turn + 1, current: player, drawn: null, power: null, looking: false });
   // Time spent waiting for the quick discard is not theirs to lose.
   g.deadline = Math.max(now, g.window?.until ?? 0) + clock * SECOND;
 }
 
 function nextTurn(g: Game, env: Env): void {
+  // The quick discard that had to wait.
+  if (isPaused(g)) g.window = { until: env.now + g.settings.snap * SECOND };
   let next = g.current;
   do next = (next + 1) % g.players.length; while (g.players[next]!.out);
   startTurn(g, next, env);
@@ -461,7 +478,7 @@ function endRound(g: Game, env: Env, caller: number): void {
   const hands = g.players.map((p) => (p.out ? null : p.slots.filter((c) => c !== null)));
   g.result = scoreRound({ hands, caller, settings: g.settings });
   g.players.forEach((p, i) => { p.total += g.result!.players[i]?.points ?? 0; });
-  Object.assign(g, { phase: 'reveal', window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], deadline: env.now + REVEAL_SECONDS * SECOND });
+  Object.assign(g, { phase: 'reveal', window: null, drawn: null, power: null, looking: false, exposed: [], peeks: [], traded: [], deadline: env.now + REVEAL_SECONDS * SECOND });
   g.moves.push({ type: 'revealed' });
 }
 
@@ -490,7 +507,7 @@ function presence(g: Game, player: number, present: boolean, env: Env): Outcome 
   if (g.phase === 'turn' && g.deadline !== null) {
     const from = Math.max(env.now, g.window?.until ?? 0);
     // The game stood still, so whoever's turn it was starts it afresh.
-    if (wasEmpty) g.deadline = from + (!g.players[g.current]!.present ? AWAY_SECONDS : g.power ? g.settings.power : g.settings.turn) * SECOND;
+    if (wasEmpty) g.deadline = from + (g.looking ? 0 : !g.players[g.current]!.present ? AWAY_SECONDS : g.power ? g.settings.power : g.settings.turn) * SECOND;
     // Coming back does not add time: losing signal must not be a way to think longer.
     else if (!present && g.current === player) g.deadline = Math.min(g.deadline, from + AWAY_SECONDS * SECOND);
   } else if (g.phase === 'choose') memorizeIfChosen(g, env);
@@ -516,8 +533,8 @@ function leave(g: Game, player: number, env: Env): Outcome {
 
   if (g.players.filter((p) => !p.out).length < MIN_PLAYERS) {
     if (g.drawn) g.pile.unshift(g.drawn);
-    Object.assign(g, { phase: 'finished', deadline: null, window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [] });
-  } else if (theirTurn) nextTurn(g, env);
+    Object.assign(g, { phase: 'finished', deadline: null, window: null, drawn: null, power: null, looking: false, exposed: [], peeks: [], traded: [] });
+  } else if (theirTurn || (g.looking && !g.peeks.length)) nextTurn(g, env);
   else if (g.phase === 'choose') memorizeIfChosen(g, env);
   else if (g.phase === 'reveal' && g.deadline !== null) goOnIfReady(g, env);
   return 'done';
@@ -534,8 +551,9 @@ function wake(g: Game, env: Env): Outcome {
   return 'done';
 }
 
-/** Out of time: discard what they drew, or draw a card and discard it. A 7, 8 or 9 goes unused. */
+/** Out of time: discard what they drew, or draw a card and discard it. A 7, 8 or 9 goes unused, and a card they were seeing is down again. */
 function playForThem(g: Game, env: Env): void {
+  if (g.looking) return nextTurn(g, env);
   if (g.power) {
     g.moves.push({ type: 'skipped', player: g.current });
     return nextTurn(g, env);
@@ -549,4 +567,4 @@ function playForThem(g: Game, env: Env): void {
 }
 
 /** Only where a player's own action could be on its way. */
-const endOf = (g: Game, deadline: number): number => deadline + (g.phase === 'turn' || g.phase === 'choose' ? GRACE_MS : 0);
+const endOf = (g: Game, deadline: number): number => deadline + ((g.phase === 'turn' && !g.looking) || g.phase === 'choose' ? GRACE_MS : 0);

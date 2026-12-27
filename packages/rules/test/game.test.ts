@@ -440,11 +440,14 @@ describe('a discarded 7, 8 or 9', () => {
     expect(h.say(1, { type: 'draw' })).toBe('not-your-turn');
     expect(h.say(0, { type: 'peek', target: 1, slot: 0 })).toBe('bad-move');
     expect(h.say(0, { type: 'peek', target: 0, slot: 2 })).toBe('done');
-    expect(h.game).toMatchObject({ current: 1, power: null, moves: [{ type: 'peeked', player: 0, target: 0, slot: 2 }] });
+    expect(h.game).toMatchObject({ current: 0, power: null, looking: true, moves: [{ type: 'peeked', player: 0, target: 0, slot: 2 }] });
     expect(h.view(0).players[0]!.slots).toEqual(['down', 'down', '4s', 'down']);
     for (const p of [1, 2]) expect(h.view(p).players[0]!.slots).toEqual(['down', 'down', 'down', 'down']);
-    h.pass(5);
+    h.pass(2.9);
+    expect(h.view(0).players[0]!.slots[2]).toBe('4s');
+    h.pass(0.1);
     expect(h.view(0).players[0]!.slots[2]).toBe('down');
+    expect(h.game).toMatchObject({ current: 1, looking: false });
   });
 
   test("8: you alone see one of someone else's, and they don't", () => {
@@ -472,7 +475,7 @@ describe('a discarded 7, 8 or 9', () => {
     h.say(0, { type: 'draw' });
     h.say(0, { type: 'discard' });
     h.say(0, { type: 'peek', target: 1, slot: 0 });
-    h.pass(3).say(1, { type: 'draw' });
+    h.pass(6).say(1, { type: 'draw' });
     h.say(1, { type: 'discard' });
     h.say(1, { type: 'trade', slot: 0, target: 2, other: 0 });
     expect(h.view(0).players[1]!.slots[0]).toBe('down');
@@ -497,15 +500,56 @@ describe('a discarded 7, 8 or 9', () => {
     expect(slow.pass(1).game).toMatchObject({ current: 1, power: null, moves: [{ type: 'skipped', player: 0 }] });
   });
 
-  test('the quick discard on it goes on, and does not start another', () => {
-    const h = table({ hands: ['2s 3s 4s 5s', '7d 6h Jh Qh'], top: 'Qs', next: '7h' }, { powers: 1 }).pass(3);
+  test('everyone else waits while it is used, and the quick discard on it opens after that', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '7d 6h 6c Qh', '9s 9d Tc Jc'], top: 'Qs', next: '7h' }, { powers: 1 }).pass(3);
     h.say(0, { type: 'draw' });
     h.say(0, { type: 'discard' });
-    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
-    expect(h.game).toMatchObject({ current: 0, power: '7' });
-    expect(h.say(0, { type: 'draw' })).toBe('bad-move');
+    const nobodyPlays = () => {
+      expect(h.view(1)).toMatchObject({ snapOpen: false, turn: { player: 0 } });
+      expect(h.say(1, { type: 'snap', slots: [0] })).toBe('late');
+      expect(h.say(1, { type: 'pair', slots: [1, 2] })).toBe('late');
+      expect(h.say(1, { type: 'draw' })).toBe('not-your-turn');
+    };
+    nobodyPlays();
+    // Longer than a quick discard lasts.
+    h.pass(10);
+    nobodyPlays();
     expect(h.say(0, { type: 'peek', target: 0, slot: 0 })).toBe('done');
-    expect(h.game.current).toBe(1);
+    nobodyPlays();
+    expect(h.say(0, { type: 'draw' })).toBe('late');
+    h.pass(3);
+    expect(h.view(1)).toMatchObject({ snapOpen: true, turn: { player: 1, from: h.now + 3000, looking: false } });
+    expect(h.say(1, { type: 'draw' })).toBe('wait');
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.say(1, { type: 'draw' })).toBe('done');
+    expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('done');
+  });
+
+  test('the one who looks may stop sooner', () => {
+    const h = discarded('8h');
+    h.say(0, { type: 'peek', target: 1, slot: 3 });
+    expect(h.say(1, { type: 'skip' })).toBe('not-your-turn');
+    expect(h.say(0, { type: 'skip' })).toBe('done');
+    expect(h.game).toMatchObject({ current: 1, looking: false, moves: [] });
+    expect(h.view(0).players[1]!.slots[3]).toBe('down');
+  });
+
+  test('nobody waits for a look at someone who left, or by someone who did', () => {
+    for (const player of [0, 1]) {
+      const h = discarded('8h');
+      h.say(0, { type: 'peek', target: 1, slot: 3 });
+      h.run({ type: 'leave', player });
+      expect(h.game).toMatchObject({ phase: 'turn', current: player === 0 ? 1 : 2, looking: false, peeks: [] });
+    }
+  });
+
+  test('everyone gone during a look: it goes on when someone is back', () => {
+    const h = discarded('8h');
+    h.say(0, { type: 'peek', target: 1, slot: 3 });
+    for (const player of [0, 1, 2]) h.run({ type: 'presence', player, present: false });
+    h.pass(60).run({ type: 'presence', player: 1, present: true });
+    h.pass(1);
+    expect(h.game).toMatchObject({ current: 1, looking: false });
   });
 
   test('only for a drawn card that was discarded by hand', () => {

@@ -73,14 +73,12 @@ function Trial() {
     return () => clearTimeout(timer);
   }, [game]);
   const turn = game?.phase === 'turn' ? game.turn : null;
-  // Stays while a card is shown to this player only, after a 7 or 8.
-  const looking = game?.peeks.some((p) => p.viewer === seat) ?? false;
   const followed = useRef<number | null>(null);
   useEffect(() => {
-    if (mode === 'computer' || !follow || turn === null || !game || looking || followed.current === turn) return;
+    if (mode === 'computer' || !follow || turn === null || !game || followed.current === turn) return;
     followed.current = turn;
     setSeat(game.current);
-  }, [follow, turn, looking]);
+  }, [follow, turn]);
   // At the start everyone chooses, one after the other.
   const choosing = mode === 'all' && follow && game?.phase === 'choose' && game.players[seat]!.ready ? game.players.findIndex((p) => !p.ready) : -1;
   useEffect(() => { if (choosing >= 0) setSeat(choosing); }, [choosing]);
