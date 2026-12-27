@@ -1,0 +1,198 @@
+--- a/apps/web/src/table/layout.ts	2026-12-27 17:15:56.187629344 +0000
++++ b/apps/web/src/table/layout.ts	2026-12-27 21:00:36.960454734 +0000
+@@ -7,7 +7,12 @@
+ const SPOTS: readonly (readonly [number, number])[] = [[1, 0], [2, 0], [1, 1], [2, 1], [3, 0], [3, 1], [0, 0], [0, 1]];
+ export const RATIO = 1.4;
+ 
++/** Só na comparação: as suas cartas um pouco menores e as dos outros maiores, em pé. */
++const smaller = (): boolean => (globalThis as { menor?: boolean }).menor === true;
++
+ export interface Layout {
++  /** A phone on its side: piles, hand and buttons next to each other, under one row with everyone else. `x`: where the buttons begin. */
++  flat?: { x: number };
+   width: number; height: number;
+   big: boolean; wide: boolean;
+   /** The first line below the top bar, and the last above the buttons. */
+@@ -26,6 +31,8 @@
+ /** `full`: someone at the side of the piles has so many cards that the piles must leave them room. */
+ export function layoutFor(width: number, height: number, safeTop: number, safeBottom: number, others: number, full: boolean): Layout {
+   const W = width, H = height, n = others, wide = W > H * 1.1, big = Math.min(W, H) >= 600;
++  if (wide && H < 500) return flatLayout(W, H, safeTop, safeBottom, n);
++  if (!wide && !big && n >= 4 && smaller()) return smallHandLayout(W, H, safeTop, safeBottom, full);
+   const top = safeTop + (big ? 58 : 46), button = big ? 62 : 50, plate = big ? 40 : 29, foot = H - safeBottom - button - (big ? 20 : 13);
+   const mw = Math.min((W - 22) / 4 - 6, (H - safeTop - safeBottom) * .152 / RATIO), handHeight = 2 * mw * RATIO + mw * .075;
+   const handY = foot - plate - (big ? 12 : 5) - handHeight, promptHeight = big ? 74 : 40, plateWidth = big ? 176 : Math.min(118, W / 3 - 5);
+@@ -54,6 +61,36 @@
+   };
+ }
+ 
++function flatLayout(W: number, H: number, safeTop: number, safeBottom: number, n: number): Layout {
++  const top = safeTop + 6, plate = 26, foot = H - safeBottom - 4, left = 42, cell = (W - left - 6) / n;
++  // What is left for four rows of cards.
++  const rows = (foot - top - 2 * plate - 34) / (2 * RATIO), w = Math.min(rows * .46, cell / 4 - 3), mw = Math.min(rows - w, 66);
++  const handHeight = 2 * mw * RATIO + mw * .075, handY = foot - plate - 5 - handHeight, half = 2 * mw * 1.07;
++  const room = W / 2 - half - 14, dw = Math.min(mw * 1.3, room / 1.85, (foot - handY - 36) / RATIO / 1.05), x = 10 + room / 2, y = handY + dw * RATIO / 2 + 2;
++  return {
++    width: W, height: H, big: false, wide: true, top, foot, plate, plateWidth: 118, handHeight, flat: { x: W / 2 + half + 14 },
++    seats: Array.from({ length: n }, (_, i) => ({ x: left + (i + .5) * cell, y: top + plate / 2, w })),
++    me: { x: W / 2, y: handY, w: mw },
++    pile: { x: x - dw * .53, y: y + dw * .1, w: dw * .72 }, discard: { x: x + dw * .39, y, w: dw },
++    prompt: handY + 26,
++  };
++}
++
++function smallHandLayout(W: number, H: number, safeTop: number, safeBottom: number, full: boolean): Layout {
++  const top = safeTop + 46, plate = 29, foot = H - safeBottom - 63, prompt = 40;
++  // The piles reach up between the hands at the sides, unless someone has extra cards there.
++  const k = (foot - plate - 5 - top - prompt - 96) / (full ? 7.55 : 6.95), mw = Math.min(k, H * .125 / RATIO, (W - 22) / 4 - 6), w = Math.min(k * .54, (W / 2 - 12) / 4 - 3);
++  const handHeight = 2 * mw * RATIO + mw * .075, handY = foot - plate - 5 - handHeight, dw = k * 1.1, row = plate + 2 * w * RATIO + 20, edge = 2 * w + 10;
++  const y = handY - prompt - dw * RATIO / 2 - 8;
++  return {
++    width: W, height: H, big: false, wide: false, top, foot, plate, plateWidth: Math.min(124, W / 3 - 3), handHeight,
++    seats: [{ x: edge, y: top + row, w }, { x: edge, y: top, w }, { x: W - edge, y: top, w }, { x: W - edge, y: top + row, w }],
++    me: { x: W / 2, y: handY, w: mw },
++    pile: { x: W / 2 - dw * .53, y: y + dw * .1, w: dw * .72 }, discard: { x: W / 2 + dw * .39, y, w: dw },
++    prompt: handY - prompt / 2 - 1,
++  };
++}
++
+ /** Everyone in `players` in a grid between `from` and `to`, with cards big enough for a finger. By player: the middle of their plate. `most`: the places in the longest hand. `gap`: between a plate and its cards. */
+ export function gridFor(l: Layout, players: readonly number[], from: number, to: number, most: number, gap: number): Map<number, Place> {
+   const cols = players.length === 1 ? 1 : l.wide ? 3 : 2, rows = Math.ceil(players.length / cols), cw = (l.width - 8) / cols, ch = (to - from) / rows;
+--- a/apps/web/src/table/scene.ts	2026-12-27 20:51:52.083495199 +0000
++++ b/apps/web/src/table/scene.ts	2026-12-27 21:00:36.961955018 +0000
+@@ -378,12 +378,12 @@
+     }
+     told.verdict = true;
+     this.arrange();
+-    const at = this.spots?.get(caller);
++    const at = this.where(caller);
+     if (result.callerRight) { S.win(); this.fx.confetti(); this.shake(10); } else { S.lose(); this.shake(18); }
+     if (at) { this.fx.ring(at.x, at.y + 40, result.callerRight ? '#ffd466' : '#f0283c', 210); if (result.callerRight) this.fx.sparks(at.x, at.y + 40, 60, undefined, 600); }
+     await wait(1_200);
+     order.forEach((p, i) => this.later(i * 100, () => {
+-      const s = this.spots?.get(p), points = result.players[p]?.points ?? 0;
++      const s = this.where(p), points = result.players[p]?.points ?? 0;
+       if (s && this.run === run) { this.pop(`+${points}`, s.x + this.l.plateWidth * .3, s.y - 4, points ? 'red' : 'gold'); S.coin(i); }
+     }));
+     await wait(order.length * 100 + 700);
+@@ -392,6 +392,12 @@
+     this.arrange();
+   }
+ 
++  /** The middle of someone's plate at the end of a round. */
++  private where(p: number): Place | undefined {
++    const { you } = this.p.view, { l } = this;
++    return this.spots?.get(p) ?? (l.flat ? (p === you ? { ...l.me, y: l.foot - l.plate } : l.seats[this.order().filter((i) => i !== you).indexOf(p)]) : undefined);
++  }
++
+   // ---- What the player may do now
+ 
+   private now(): number { return Date.now() + this.p.offset; }
+@@ -504,13 +510,15 @@
+   private measure(): void {
+     const style = getComputedStyle(this.root), { you, players } = this.p.view;
+     const others = players.map((_, i) => (you + 1 + i) % players.length).slice(0, -1).filter((i) => !players[i]!.out);
+-    const full = [others[0], others.at(-1)].some((i) => i !== undefined && players[i]!.slots.length > 6);
++    const full = [others[0], others.at(-1)].some((i) => i !== undefined && players[i]!.slots.length > ((globalThis as { menor?: boolean }).menor ? 4 : 6));
+     this.l = layoutFor(this.root.clientWidth || 360, this.root.clientHeight || 640, parseFloat(style.paddingTop) || 0, parseFloat(style.paddingBottom) || 0, others.length, full);
+     this.fx.resize(this.l.width, this.l.height);
+     this.shape = `${others.length}${full}`;
+     const { l } = this;
+     this.root.classList.toggle('big', l.big);
+     this.at.actions.style.bottom = `${(parseFloat(style.paddingBottom) || 0) + (l.big ? 14 : 9)}px`;
++    this.root.classList.toggle('flat', !!l.flat);
++    if (l.flat) this.root.parentElement!.style.setProperty('--right', `${l.flat.x}px`);
+     this.at.felt.querySelector('b')!.style.top = `${l.wide ? l.prompt - 60 : l.discard.y}px`;
+   }
+   private shape = '';
+@@ -518,28 +526,28 @@
+   /** Tells every card, plate and button where it belongs. The springs do the rest. */
+   private arrange(): void {
+     const v = this.p.view, players = this.order(), others = players.filter((p) => p !== v.you), over = this.over(), using = this.using();
+-    const full = [others[0], others.at(-1)].some((i) => i !== undefined && v.players[i]!.slots.length > 6);
++    const full = [others[0], others.at(-1)].some((i) => i !== undefined && v.players[i]!.slots.length > ((globalThis as { menor?: boolean }).menor ? 4 : 6));
+     if (this.shape !== `${others.length}${full}`) this.measure();
+     // With an 8 the quick discard is still theirs to win, so their own cards stay until it is over.
+     const { l } = this, focus = !over && !this.announcing && ((using === '8' && !this.waiting()) || (using === '9' && !!this.offer));
+     if (focus && !this.focus) S.zoom();
+     // One hand after the other, so that the eye can follow whose cards come from where.
+-    if (focus !== this.focus && !over && !calm) others.forEach((p, i) => this.hands[p]?.forEach((b) => { if (b) b.hold = this.last + i * 90; }));
++    if (!l.flat && focus !== this.focus && !over && !calm) others.forEach((p, i) => this.hands[p]?.forEach((b) => { if (b) b.hold = this.last + i * 90; }));
+     if (focus !== this.focus) this.gliding = this.last + 1_200;
+     this.focus = focus;
+     const most = Math.max(...others.map((i) => v.players[i]!.slots.length), over ? v.players[v.you]!.slots.length : 0);
+-    const spots = this.spots = over ? gridFor(l, [...others, ...players.filter((p) => p === v.you)], l.top - 4, l.foot - (l.big ? 84 : 54), most, 17)
++    const spots = this.spots = l.flat ? null : over ? gridFor(l, [...others, ...players.filter((p) => p === v.you)], l.top - 4, l.foot - (l.big ? 84 : 54), most, 17)
+       : focus ? gridFor(l, others, l.top - 4, l.foot - (l.big ? 140 : 86), most, 6) : null;
+     const holes: Place[] = [], tapMine = this.canTapMine(), tapTheirs = this.canTapTheirs(), seeing = v.phase !== 'choose' ? [] : this.choosing() ? this.seeing : v.seeing;
+ 
+     for (const p of players) {
+-      const mine = p === v.you, away = mine && focus, spot = spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]);
++      const mine = p === v.you, away = mine && focus && !l.flat, spot = spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]);
+       const hand = this.hands[p] ?? [], at = spot ? { ...spot, y: spot.y + l.plate / 2 + (over ? 17 : 6) } : { ...l.me, y: l.me.y + (away ? l.height : 0) };
+       hand.forEach((b, slot) => {
+         const to = spotIn(at, slot, hand.length);
+         if (!b) { holes.push(to); return; }
+         const chosen = (mine && seeing.includes(slot)) || b === this.offer || !!this.pairing?.includes(b), up = b.shown && !b.held, peeking = b === this.peeked && up;
+-        b.to = b === this.offer && focus ? { x: l.width - (l.big ? 60 : 40), y: l.foot - (l.big ? 70 : 42), w: l.big ? 74 : 46, rot: 4, up: false, z: 90 }
++        b.to = b === this.offer && focus && !l.flat ? { x: l.width - (l.big ? 60 : 40), y: l.foot - (l.big ? 70 : 42), w: l.big ? 74 : 46, rot: 4, up: false, z: 90 }
+           : { ...to, y: to.y - (chosen && v.phase !== 'choose' ? to.w * .1 : 0), rot: 0, up, z: 10 + slot + (peeking || b.wrong ? 80 : 0), slow: !!spots || this.last < this.gliding };
+         if (this.watched.has(b)) { b.to.w *= mine ? 1.08 : 1.22; b.to.z += 70; }
+         b.el.classList.toggle('watched', peeking || this.watched.has(b));
+@@ -553,7 +561,7 @@
+       });
+     }
+ 
+-    const hidden = over || focus;
++    const hidden = over || (focus && !l.flat);
+     this.pile.forEach((b, i) => {
+       const top = i === this.pile.length - 1;
+       b.to = { ...l.discard, w: l.discard.w * (top && v.snapOpen ? 1.05 : 1), rot: b.tilt, up: true, z: 20 + i, ...(hidden && { y: -200 }) };
+@@ -614,7 +622,7 @@
+         this.at.plates.append(el);
+       }
+       const mine = p === v.you, them = v.players[p]!, spot = this.spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]), looking = this.isLooking(p);
+-      const x = spot ? clamp(spot.x, l.plateWidth / 2 + 3, l.width - l.plateWidth / 2 - 3) : l.me.x, y = spot ? spot.y : l.foot - l.plate / 2 + (focus ? 300 : 0);
++      const x = spot ? clamp(spot.x, l.plateWidth / 2 + 3, l.width - l.plateWidth / 2 - 3) : l.me.x, y = spot ? spot.y : l.foot - l.plate / 2 + (focus && !l.flat ? 300 : 0);
+       el.style.transform = `translate(${x}px,${y}px)`;
+       el.style.setProperty('--h', `${l.plate}px`);
+       el.style.setProperty('--w', `${l.plateWidth}px`);
+@@ -664,13 +672,13 @@
+     const { l } = this, { prompt } = this.at, [title, line] = prompt.children as unknown as [HTMLElement, HTMLElement];
+     if (title.textContent !== status) title.textContent = status;
+     if (line.textContent !== hint) line.textContent = hint;
+-    prompt.style.top = `${over ? l.foot - (l.big ? 40 : 26) : focus ? l.foot - (l.big ? 72 : 44) : l.prompt}px`;
+-    prompt.style.paddingRight = focus && this.offer ? `${l.big ? 110 : 70}px` : '';
++    prompt.style.top = `${l.flat ? l.prompt : over ? l.foot - (l.big ? 40 : 26) : focus ? l.foot - (l.big ? 72 : 44) : l.prompt}px`;
++    prompt.style.paddingRight = focus && this.offer && !l.flat ? `${l.big ? 110 : 70}px` : '';
+     this.root.classList.toggle('mine', v.phase === 'turn' && this.mine() && !snapping);
+     this.root.classList.toggle('snapping', snapping);
+     // The ring goes on around the card while the player does something else.
+-    this.root.classList.toggle('open', v.phase === 'turn' && waiting && !focus);
+-    this.root.classList.toggle('dim', over || focus || v.phase === 'choose' || v.phase === 'memorize');
++    this.root.classList.toggle('open', v.phase === 'turn' && waiting && (!focus || !!l.flat));
++    this.root.classList.toggle('dim', (over && !l.flat) || (focus && !l.flat) || v.phase === 'choose' || v.phase === 'memorize');
+ 
+     const back = (label: string, go: () => void): Button => ({ label, do: () => { go(); S.tap(); this.arrange(); } });
+     const canPair = v.phase === 'turn' && !using && this.count() >= 4, buttons: Button[] = [];
+--- a/apps/web/src/table/table.css	2026-12-27 20:51:52.083495199 +0000
++++ b/apps/web/src/table/table.css	2026-12-27 21:01:12.215515231 +0000
+@@ -136,3 +136,17 @@
+ .card.watched .glow { opacity: 1; box-shadow: 0 0 0 7px #7fe9ff, 0 0 34px 14px #22b8ff; }
+ .card .eye { display: grid; place-items: center; }
+ .card .eye svg { width: 88px; filter: drop-shadow(0 3px 4px #000b); }
++
++/* Celular deitado: pilhas, mão e botões lado a lado. */
++.flat .prompt { left: var(--right); right: 12px; }
++.table.flat .actions { left: var(--right); right: 12px; flex-direction: column-reverse; gap: 9px; bottom: 12px !important; }
++.table.flat .actions button { flex: none; max-width: none; min-height: 44px; font-size: 16px; }
++.table.flat .actions .red { font-size: 19px; }
++.table.flat .said { left: 8px; right: calc(100% - 330px); top: auto; bottom: 2px; justify-items: start; }
++.table.flat .said span { font-size: 12.5px; padding: 6px 11px; }
++.flat ~ .after { left: var(--right); right: 12px; }
++.flat .felt b { font-size: 96px; }
++.flat .slam strong { font-size: 120px; }
++.flat .slam span { font-size: 26px; }
++.flat .prompt .hint { font-size: 12.5px; line-height: 1.15; }
++.flat .plate.me em { left: auto; right: calc(100% + 6px); top: 5px; transform: none; }
