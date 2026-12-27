@@ -50,6 +50,7 @@ export function movesText(moves: readonly Move[], nameOf: (player: number) => st
 export const SETTING_LABELS = {
   memorize: ['Tempo para decorar', 's'],
   seen: ['Cartas vistas no início', ''],
+  choose: ['Tempo para escolher quais ver', 's'],
   decks: ['Baralhos', ''],
   jokers: ['Curingas', ''],
   queen: ['Dama de espadas vale 0', ''],

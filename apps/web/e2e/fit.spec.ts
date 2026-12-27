@@ -17,8 +17,20 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) for (const count 
       expect(await misfits(page), what).toEqual([]);
       await page.screenshot({ path: `test-results/${name}-${count}-${what}.png` });
     };
-    await page.clock.runFor(3_000);
-    await expect(page.locator('.card[aria-label^="Sua carta"][data-face=up]')).toHaveCount(2);
+    await page.clock.runFor(2_000);
+    const mine = page.locator('.card[aria-label^="Sua carta"]'), up = mine.and(page.locator('[data-face=up]')), chosen = page.locator('.card.chosen');
+    await expect(page.locator('.status')).toHaveText('Escolha 2 cartas para ver');
+    // One person chooses for all.
+    for (let i = 0; i < count; i++) {
+      await expect(chosen).toHaveCount(0);
+      await mine.nth(3).click();
+      await expect(chosen).toHaveCount(1);
+      if (i === 0) await fits('escolher');
+      await expect(up).toHaveCount(0);
+      await mine.nth(0).click();
+    }
+    await page.clock.runFor(1_000);
+    await expect(up).toHaveCount(2);
     await fits('decorar');
     await page.clock.runFor(9_000);
     await expect(page.locator('.status')).toHaveText('Sua vez!');

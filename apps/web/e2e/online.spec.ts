@@ -17,6 +17,14 @@ test('four devices play a whole match, racing for every quick discard', async ({
     expect(Date.now()).toBeLessThan(until);
     const v = host.view;
     if (!v || v.phase === 'memorize') { await host.page.waitForTimeout(100); continue; }
+    if (v.phase === 'choose') {
+      const looked = v.round;
+      // Each their own two, and nobody is sent a card before the last one has chosen.
+      await Promise.all(players.map((p, i) => p.look([i % 4, (i + 1) % 4])));
+      await expect.poll(() => players.every((p) => p.view!.round === looked && p.view!.phase !== 'choose')).toBe(true);
+      players.forEach((p, i) => expect(p.known.flatMap((c, slot) => (c === 'down' ? [] : [slot]))).toEqual([i % 4, (i + 1) % 4].sort()));
+      continue;
+    }
     if (v.phase === 'reveal') {
       // A tap makes the telling of the round quicker.
       await Promise.all(players.map((p) => p.page.mouse.click(195, 440).then(() => p.button('Continuar').click({ timeout: 6_000 })).catch(() => {})));
@@ -38,10 +46,13 @@ test('four devices play a whole match, racing for every quick discard', async ({
         const gaps = () => host.view!.players.map((x) => x.slots.filter((c) => c === null).length);
         await host.page.waitForTimeout(450); // whoever just played is guarded against a double tap
         const before = gaps(), sizes = v.players.map((x) => x.slots.length);
-        await Promise.all(able.map(({ p, slot }) => p.card(slot).click({ timeout: 1_000 }).catch(() => {})));
-        await host.page.waitForTimeout(150);
+        // Like a finger, which does not wait for the card to come to rest. `click` does, and may give up.
+        await Promise.all(able.map(({ p, slot }) => p.card(slot).dispatchEvent('pointerdown')));
+        const wins = () => gaps().flatMap((n, i) => (n > before[i]! ? [i] : []));
+        await expect.poll(() => wins().length).toBeGreaterThan(0);
+        await host.page.waitForTimeout(150); // for a second one, which must not come
         if (host.view!.round === round && host.view!.phase !== 'reveal') {
-          const won = gaps().flatMap((n, i) => (n > before[i]! ? [i] : []));
+          const won = wins();
           expect(won).toHaveLength(1);
           expect(host.view!.players.map((x) => x.slots.length)).toEqual(sizes); // whoever was late paid nothing
           const winner = able.find((a) => a.i === won[0])!;
@@ -91,6 +102,7 @@ test('reloading, a second tab, being offline and being removed', async ({ browse
   const [ana, beto, cida] = (await room(browser, ['Ana', 'Beto', 'Cida'])) as [Player, Player, Player];
   await ana.set('Tempo para decorar', '3s');
   await ana.button('Começar').click();
+  await Promise.all([ana, beto, cida].map((p) => p.look()));
   await expect.poll(() => beto.view?.phase).toBe('turn');
 
   await beto.page.reload();
@@ -127,6 +139,7 @@ test('a wrong quick discard: shown to all, then hidden, and nothing moves', asyn
   const [ana, beto] = (await room(browser, ['Ana', 'Beto'])) as [Player, Player];
   await ana.set('Tempo para decorar', '3s');
   await ana.button('Começar').click();
+  await Promise.all([ana, beto].map((p) => p.look()));
   await expect.poll(() => beto.view?.phase).toBe('turn');
   const wrong = beto.known.findIndex((c) => c !== 'down' && c![0] !== beto.view!.discard!.card[0]);
   const place = async () => { const box = (await beto.card(wrong).boundingBox())!; return [box.x, box.y].map(Math.round); };

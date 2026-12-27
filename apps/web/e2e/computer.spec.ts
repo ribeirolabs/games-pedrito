@@ -10,6 +10,14 @@ test('against the computer: the others play by themselves until the round is ove
   await expect(page.getByRole('navigation')).toHaveCount(0);
   const status = page.locator('.status'), mine = page.getByRole('button', { name: 'Descartar', exact: false }), next = page.getByRole('button', { name: 'Continuar' });
   let turns = 0;
+  await page.clock.runFor(2_000);
+  await expect(status).toHaveText('Escolha 2 cartas para ver');
+  // Tapping again takes a choice back.
+  const card = (n: number) => page.getByRole('button', { name: `Sua carta ${n}:` });
+  for (const n of [2, 2, 1, 4]) await card(n).click();
+  await page.clock.runFor(5_500);
+  await expect(status).toHaveText('Decore suas cartas');
+  for (const n of [1, 2, 3, 4]) await expect(card(n)).toHaveAttribute('data-face', n === 1 || n === 4 ? 'up' : 'down');
   for (let i = 0; i < 400 && !(await next.count()); i++) {
     await page.clock.runFor(1_000);
     if ((await status.innerText()) !== 'Sua vez!') continue;
@@ -27,5 +35,5 @@ test('against the computer: the others play by themselves until the round is ove
   await page.screenshot({ path: 'test-results/contra-computador.png' });
   await next.click();
   await page.clock.runFor(4_000);
-  await expect(status).toHaveText('Decore suas cartas');
+  await expect(status).toHaveText('Escolha 2 cartas para ver');
 });

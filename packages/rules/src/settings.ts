@@ -8,8 +8,10 @@ export const MIN_CARDS = 2;
 export interface Settings {
   /** Looking at your cards at the start of a round. */
   memorize: number;
-  /** How many of their cards everyone sees then: the last ones, which are the nearest to them. */
+  /** How many of their cards everyone sees then. They choose which. */
   seen: number;
+  /** To choose them. */
+  choose: number;
   /** Packs of 52. */
   decks: number;
   /** 1: two jokers in each pack. */
@@ -36,12 +38,13 @@ export interface Settings {
   pointLimit: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { memorize: 10, seen: 2, decks: 2, jokers: 0, queen: 1, turn: 30, snap: 3, expose: 3, powers: 1, power: 15, peek: 5, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
+export const DEFAULT_SETTINGS: Settings = { memorize: 10, seen: 2, choose: 15, decks: 2, jokers: 0, queen: 1, turn: 30, snap: 3, expose: 3, powers: 1, power: 15, peek: 5, snapPenalty: 1, callPenalty: 10, pointLimit: 100 };
 
 /** Any whole number of steps from `min` to `max`. The lobby draws its controls from this. */
 export const SETTINGS_RANGE: Readonly<Record<keyof Settings, { min: number; max: number; step: number }>> = {
   memorize: { min: 3, max: 60, step: 1 },
   seen: { min: 1, max: CARDS_EACH, step: 1 },
+  choose: { min: 5, max: 60, step: 5 },
   decks: { min: 1, max: 2, step: 1 },
   jokers: { min: 0, max: 1, step: 1 },
   queen: { min: 0, max: 1, step: 1 },

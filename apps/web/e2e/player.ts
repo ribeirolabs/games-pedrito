@@ -63,12 +63,11 @@ export class Player {
     await this.page.getByRole('button', { name: 'Entrar na sala' }).click();
   }
   async set(label: string, value: string): Promise<void> {
-    const row = this.page.locator('.settings > div').filter({ hasText: label });
-    const now = () => row.locator('output').innerText();
-    for (let i = 0; i < 40 && (await now()) !== value; i++) {
-      await row.getByRole('button', { name: value === 'Não' || parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
-    }
-    expect(await now()).toBe(value);
+    await setRule(this.page, label, value);
+  }
+  /** At the start of a round: chooses which two cards to see. */
+  async look(slots: readonly number[] = [0, 3]): Promise<void> {
+    for (const slot of slots) await this.card(slot).click();
   }
   card(slot: number) {
     return this.page.getByRole('button', { name: `Sua carta ${slot + 1}:` });
@@ -87,6 +86,15 @@ export class Player {
   button(name: string) {
     return this.page.getByRole('button', { name });
   }
+}
+
+/** One of the lobby's rules. */
+export async function setRule(page: Page, label: string, value: string): Promise<void> {
+  const row = page.locator('.settings > div').filter({ hasText: label }), now = () => row.locator('output').innerText();
+  for (let i = 0; i < 40 && (await now()) !== value; i++) {
+    await row.getByRole('button', { name: value === 'Não' || parseInt(await now()) > parseInt(value) ? 'menos' : 'mais' }).click();
+  }
+  expect(await now()).toBe(value);
 }
 
 /** What on the table is cut off, or lies where it should not. Call it when the cards have come to rest. */

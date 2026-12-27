@@ -12,10 +12,60 @@ describe('the start', () => {
     for (const n of [2, 3, 4, 5]) expect(createGame(n, DEFAULT_SETTINGS, env).players.map((p) => p.slots.length)).toEqual(Array(n).fill(4));
   });
 
-  test('you see two of your own, the nearest, and the lobby may choose how many', () => {
-    const h = new Host(2);
-    expect(h.view(0).players[0]!.slots).toEqual(['down', 'down', ...h.slots(0).slice(2)]);
-    for (const seen of [1, 3, 4]) expect(new Host(2, { seen }).view(0).players[0]!.slots.filter((c) => c !== 'down')).toHaveLength(seen);
+  const up = (h: Host, player: number) => h.view(player).players[player]!.slots.flatMap((c, slot) => (c === 'down' ? [] : [slot]));
+
+  test('everyone chooses which two to see, and they open together', () => {
+    const h = new Host(3);
+    expect(h.game.phase).toBe('choose');
+    expect(h.say(0, { type: 'look', slots: [0, 3] })).toBe('done');
+    expect(h.say(1, { type: 'look', slots: [1] })).toBe('done');
+    expect(h.say(1, { type: 'look', slots: [2, 1] })).toBe('done');
+    // Not even their own yet, and nobody is told what another one chose.
+    for (const p of [0, 1, 2]) expect(up(h, p)).toEqual([]);
+    expect([h.view(0).seeing, h.view(1).seeing, h.view(2).seeing]).toEqual([[0, 3], [2, 1], []]);
+    expect(h.view(2).players.map((p) => p.ready)).toEqual([true, true, false]);
+    // Final once it is two.
+    expect(h.say(0, { type: 'look', slots: [1, 2] })).toBe('late');
+    h.pass(5);
+    expect(h.say(2, { type: 'look', slots: [0, 1] })).toBe('done');
+    expect(h.game.phase).toBe('memorize');
+    expect([0, 1, 2].map((p) => up(h, p))).toEqual([[0, 3], [1, 2], [0, 1]]);
+    expect(h.say(2, { type: 'look', slots: [2, 3] })).toBe('late');
+    // The time to look starts now, whole.
+    h.pass(9.9);
+    expect(h.game.phase).toBe('memorize');
+    h.pass(0.1);
+    expect(h.game.phase).toBe('turn');
+    expect([0, 1, 2].map((p) => up(h, p))).toEqual([[], [], []]);
+  });
+
+  test('out of time: the nearest fill in what is missing, and an absent player holds nobody up', () => {
+    const h = new Host(3);
+    h.say(0, { type: 'look', slots: [3] });
+    h.say(1, { type: 'look', slots: [0, 1] });
+    h.pass(15.9);
+    expect(h.game.phase).toBe('choose');
+    h.pass(0.1);
+    expect([0, 1, 2].map((p) => up(h, p))).toEqual([[2, 3], [0, 1], [2, 3]]);
+    for (const event of [{ type: 'presence', player: 2, present: false }, { type: 'leave', player: 2 }] as const) {
+      const other = new Host(3);
+      for (const p of [0, 1]) other.say(p, { type: 'look', slots: [0, 1] });
+      other.run(event);
+      expect(other.game.phase).toBe('memorize');
+    }
+  });
+
+  test('how many comes from the lobby, and choices that make no sense are refused', () => {
+    for (const seen of [1, 2, 3]) {
+      const h = new Host(2, { seen }), all = [0, 1, 2, 3];
+      for (const slots of [all, [0, 0], [4], [0, 4]]) expect(h.say(0, { type: 'look', slots })).toBe('bad-move');
+      expect(h.view(0).seeing).toEqual([]);
+      for (const p of [0, 1]) h.say(p, { type: 'look', slots: all.slice(0, seen) });
+      expect(up(h, 0)).toEqual(all.slice(0, seen));
+    }
+    // All four: nothing to choose.
+    const h = new Host(2, { seen: 4 });
+    expect([h.game.phase, up(h, 0)]).toEqual(['memorize', [0, 1, 2, 3]]);
   });
 
   test('you see them for the time set, then never again', () => {

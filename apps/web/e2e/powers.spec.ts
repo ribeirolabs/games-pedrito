@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { misfits } from './player.ts';
+import { misfits, setRule } from './player.ts';
 
 async function start(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Começar' }).click();
@@ -34,6 +34,7 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
   await page.goto('/teste.html');
   await page.getByRole('button', { name: 'Controlo todos' }).click();
   await page.getByRole('button', { name: '5', exact: true }).click();
+  await setRule(page, 'Cartas vistas no início', '4');
   await start(page);
   const mine = page.locator('.card[aria-label^="Sua carta"]'), theirs = page.locator('.card[aria-label*=", carta "]'), up = page.locator('.card[aria-label*="arta "][data-face=up]:not([aria-label^="Carta comprada"])');
   const status = page.locator('.status'), hint = page.locator('.hint');

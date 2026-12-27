@@ -15,8 +15,8 @@ import './styles.css';
  */
 const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu'];
 /** One person who plays for all needs more time. */
-const TURN = { computer: DEFAULT_SETTINGS.turn, all: 120 } as const;
-type Mode = keyof typeof TURN;
+const TIMES = { computer: { turn: DEFAULT_SETTINGS.turn, choose: DEFAULT_SETTINGS.choose }, all: { turn: 120, choose: 60 } } as const;
+type Mode = keyof typeof TIMES;
 const MODES: readonly (readonly [Mode, string])[] = [['computer', 'Contra o computador'], ['all', 'Controlo todos']];
 const COUNTS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
 
@@ -27,7 +27,7 @@ function peekAll(view: GameView, game: Game): GameView {
 }
 
 function Trial() {
-  const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, turn: TURN.computer });
+  const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, ...TIMES.computer });
   const [mode, setMode] = useState<Mode>('computer');
   const [count, setCount] = useState(3);
   const [game, setGame] = useState<Game | null>(null);
@@ -58,7 +58,10 @@ function Trial() {
     put(createGame(count, settings, env()));
   };
   const choose = (next: Mode) => {
-    if (settings.turn === TURN[mode]) setSettings({ ...settings, turn: TURN[next] });
+    // Times they set themselves stay.
+    const now = { ...settings };
+    for (const key of ['turn', 'choose'] as const) if (now[key] === TIMES[mode][key]) now[key] = TIMES[next][key];
+    setSettings(now);
     setMode(next);
   };
   useEffect(() => () => bots.current?.stop(), []);
@@ -77,6 +80,9 @@ function Trial() {
     followed.current = turn;
     setSeat(game.current);
   }, [follow, turn, looking]);
+  // At the start everyone chooses, one after the other.
+  const choosing = mode === 'all' && follow && game?.phase === 'choose' && game.players[seat]!.ready ? game.players.findIndex((p) => !p.ready) : -1;
+  useEffect(() => { if (choosing >= 0) setSeat(choosing); }, [choosing]);
 
   if (!game) {
     return (
@@ -113,7 +119,7 @@ function Trial() {
         )}
         after={<button type="button" className="gold" onClick={() => put(null)}>Nova partida</button>} />
       {mode === 'all' && <nav aria-label="Quem você controla">
-        {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => { followed.current = turn; setSeat(i); }}>{NAMES[i]}{game.phase === 'reveal' && p.ready ? ' ✓' : ''}</button>)}
+        {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => { followed.current = turn; setSeat(i); }}>{NAMES[i]}{(game.phase === 'reveal' || game.phase === 'choose') && p.ready ? ' ✓' : ''}</button>)}
       </nav>}
     </div>
   );

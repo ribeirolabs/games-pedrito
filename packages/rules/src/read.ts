@@ -1,4 +1,5 @@
 import type { Action, Slots } from './game.ts';
+import { CARDS_EACH } from './settings.ts';
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
@@ -34,6 +35,8 @@ export function readAction(value: unknown): Action | null {
       if (type === 'snap') return isCount(discard) && read ? { type, discard, slots: read } : null;
       return isCount(round) && read?.length === 2 ? { type, round, slots: read } : null;
     }
+    case 'look':
+      return isCount(round) && Array.isArray(slots) && slots.length <= CARDS_EACH && slots.every(isCount) ? { type, round, slots: [...slots] } : null;
     case 'next':
       return isCount(round) ? { type, round } : null;
     default:

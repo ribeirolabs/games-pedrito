@@ -15,6 +15,7 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
     else if (me.out) continue;
     else if (chance(2)) h.run({ type: 'presence', player, present: !me.present });
     else if (!me.present) { if (chance(20)) h.run({ type: 'presence', player, present: true }); }
+    else if (g.phase === 'choose') h.say(player, { type: 'look', slots: [0, 1, 2, 3].filter(() => chance(50)) });
     else if (g.phase === 'reveal') h.say(player, { type: 'next' });
     else if (g.window && chance(50)) {
       // Often a good memory, sometimes not, sometimes for a card that is long gone.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { room, type Player } from './player.ts';
+import { room, setRule, type Player } from './player.ts';
 
 for (const [when, whose] of [['out of turn', 'others'], ['in your own turn, after drawing', 'me']] as const) test(`a pair ${when}, right and wrong, while another card lies on the discard`, async ({ page }) => {
   await page.clock.install();
@@ -7,6 +7,7 @@ for (const [when, whose] of [['out of turn', 'others'], ['in your own turn, afte
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Controlo todos').click();
   await button('5').click();
+  await setRule(page, 'Cartas vistas no início', '4');
   // Deals until someone other than the first player holds a pair.
   for (let i = 0; ; i++) {
     expect(i).toBeLessThan(30);

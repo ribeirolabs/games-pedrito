@@ -1,7 +1,7 @@
 import type { Card } from './cards.ts';
 import { canDraw, type Game, type Move, type Phase, type Power } from './game.ts';
 import { winnersOf, type RoundResult } from './score.ts';
-import { CARDS_EACH, type Settings } from './settings.ts';
+import type { Settings } from './settings.ts';
 
 /** null: an empty place. 'down': a card you may not see. */
 export type SlotView = Card | 'down' | null;
@@ -21,6 +21,8 @@ export interface GameView {
   settings: Settings;
   round: number;
   players: PlayerView[];
+  /** The places you chose to see at the start of this round. Which ones the others chose is their business. */
+  seeing: number[];
   /** How many cards are left to draw. */
   pile: number;
   canDraw: boolean;
@@ -57,6 +59,7 @@ export function viewFor(g: Game, you: number): GameView {
       out: p.out,
       ready: p.ready,
     })),
+    seeing: g.players[you]!.seeing,
     pile: g.pile.length,
     canDraw: canDraw(g),
     discard: top ? { id: g.discardId, card: top } : null,
@@ -71,7 +74,7 @@ export function viewFor(g: Game, you: number): GameView {
 }
 
 function maySee(g: Game, you: number, player: number, slot: number): boolean {
-  if (g.phase === 'memorize') return player === you && slot >= CARDS_EACH - g.settings.seen;
+  if (g.phase === 'memorize') return player === you && g.players[you]!.seeing.includes(slot);
   if (g.phase === 'reveal' || g.phase === 'finished') return true;
   return g.exposed.some((e) => e.player === player && e.slot === slot)
     || g.peeks.some((e) => e.viewer === you && e.player === player && e.slot === slot);

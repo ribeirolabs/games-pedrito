@@ -75,6 +75,13 @@ export class Bot {
   /** Of their own, the one they would rather be rid of. */
   private worst(): Spot { return this.places(this.seat).reduce((a, b) => (this.worth(b) > this.worth(a) ? b : a)); }
 
+  /** Which of their cards to see at the start. */
+  look(): Action {
+    const v = this.last!, slots = this.places(this.seat).map(({ slot }) => slot);
+    while (slots.length > v.settings.seen) slots.splice(Math.floor(this.random() * slots.length), 1);
+    return { type: 'look', round: v.round, slots };
+  }
+
   /** For the card that just landed. null: they have nothing, or didn't notice. */
   quick(): Action | null {
     const v = this.last!, own = this.places(this.seat);
@@ -153,6 +160,7 @@ export class Bots {
   private plan(bot: Bot): void {
     const v = this.views.get(bot.seat)!, { turn, discard, players } = v;
     if (players[bot.seat]!.out) return;
+    if (v.phase === 'choose') this.once(bot, `look ${v.round}`, 1_500, 4_000, () => bot.look());
     if (v.phase === 'reveal') this.once(bot, `next ${v.round}`, 600, 1_500, () => ({ type: 'next', round: v.round }));
     if (v.phase !== 'turn' || !turn) return;
     if (v.snapOpen && discard) this.once(bot, `quick ${discard.id}`, 1_000, 2_800, () => (this.views.get(bot.seat)!.discard?.id === discard.id ? bot.quick() : null));

@@ -5,15 +5,16 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 6;
+const GAME_VERSION = 7;
 
 /**
- * memorize: everyone sees some of their own cards.
+ * choose: everyone picks which of their own cards to see. Nothing is shown yet.
+ * memorize: everyone sees the ones they chose.
  * turn: `current` plays.
  * reveal: all cards up, the round is scored.
  * finished: the match is over.
  */
-export type Phase = 'memorize' | 'turn' | 'reveal' | 'finished';
+export type Phase = 'choose' | 'memorize' | 'turn' | 'reveal' | 'finished';
 
 /** What discarding a drawn card lets you do. 7: look at one of yours. 8: look at someone else's. 9: trade one of yours for someone else's, unseen. */
 export type Power = '7' | '8' | '9';
@@ -26,8 +27,10 @@ export interface Player {
   present: boolean;
   /** Gone for good: no cards, no turns, no points. The number stays, so that the others keep theirs. */
   out: boolean;
-  /** Ready for the next round. */
+  /** In `choose`: has chosen. In `reveal`: ready for the next round. */
   ready: boolean;
+  /** The places they chose to see at the start of this round. */
+  seeing: number[];
 }
 
 /**
@@ -106,6 +109,8 @@ export type Slots = readonly [number] | readonly [number, number];
 
 /** `turn` and `discard` say what the player was looking at, so that something that arrives late is not taken for something else. */
 export type Action =
+  /** Which of your cards to see at the start, so far. With as many as `settings.seen` it is final. */
+  | { type: 'look'; round: number; slots: readonly number[] }
   | { type: 'draw'; turn: number }
   /** The drawn card into `slot`. */
   | { type: 'swap'; turn: number; slot: number }
@@ -154,7 +159,7 @@ export function createGame(players: number, settings: Settings, env: Env): Game 
   if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) throw new RangeError(`Bad number of players: ${players}`);
   const game: Game = {
     v: GAME_VERSION, phase: 'memorize', settings: { ...settings }, round: 0, first: env.randomInt(players),
-    players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, out: false, ready: false })),
+    players: Array.from({ length: players }, () => ({ slots: [], total: 0, present: true, out: false, ready: false, seeing: [] })),
     pile: [], discard: [], discardId: 0, window: null, turn: 0, current: 0, drawn: null, power: null, deadline: null, exposed: [], peeks: [], traded: [], result: null, moves: [],
   };
   deal(game, env);
@@ -201,6 +206,7 @@ function act(g: Game, player: number, a: Action, env: Env): Outcome {
   if (!me || me.out) return 'bad-move';
   if (a.type === 'snap') return snap(g, player, a, env);
   if (a.type === 'pair') return pair(g, player, a, env);
+  if (a.type === 'look') return look(g, player, a, env);
   if (a.type === 'next') {
     if (g.phase !== 'reveal' || a.round !== g.round || me.ready) return 'ignored';
     me.ready = true;
@@ -254,6 +260,16 @@ function act(g: Game, player: number, a: Action, env: Env): Outcome {
     default:
       return 'bad-move';
   }
+}
+
+function look(g: Game, player: number, { round, slots }: Extract<Action, { type: 'look' }>, env: Env): Outcome {
+  const me = g.players[player]!;
+  if (g.phase !== 'choose' || round !== g.round || me.ready) return 'ignored';
+  if (slots.length > g.settings.seen || new Set(slots).size !== slots.length || slots.some((slot) => !me.slots[slot])) return 'bad-move';
+  me.seeing = [...slots];
+  me.ready = slots.length === g.settings.seen;
+  memorizeIfChosen(g, env);
+  return 'done';
 }
 
 /** The 7, 8 or 9 they just discarded, once. The quick discard on it goes on meanwhile. */
@@ -395,10 +411,27 @@ function draw(g: Game, env: Env): void {
 
 function deal(g: Game, env: Env): void {
   g.pile = shuffle(deckFor(g.settings), env.randomInt);
-  for (const p of g.players) Object.assign(p, { slots: p.out ? [] : g.pile.splice(-CARDS_EACH), ready: false });
-  Object.assign(g, { phase: 'memorize', round: g.round + 1, discard: [], window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], result: null });
-  g.deadline = env.now + g.settings.memorize * SECOND;
+  for (const p of g.players) Object.assign(p, { slots: p.out ? [] : g.pile.splice(-CARDS_EACH), ready: false, seeing: [] });
+  Object.assign(g, { phase: 'choose', round: g.round + 1, discard: [], window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [], result: null });
+  g.deadline = env.now + g.settings.choose * SECOND;
   g.moves.push({ type: 'dealt' });
+  // All of them: nothing to choose.
+  if (g.settings.seen === CARDS_EACH) memorize(g, env);
+}
+
+/** Everyone looks at the same time, so nobody loses time to a slower one. */
+function memorizeIfChosen(g: Game, env: Env): void {
+  const here = g.players.filter((p) => p.present);
+  if (here.length && here.every((p) => p.ready)) memorize(g, env);
+}
+
+/** Whoever did not choose in time sees the last ones, which are the nearest to them. */
+function memorize(g: Game, env: Env): void {
+  for (const p of g.players) {
+    for (let slot = p.slots.length - 1; slot >= 0 && p.seeing.length < g.settings.seen; slot--) if (!p.seeing.includes(slot)) p.seeing.push(slot);
+    p.ready = false;
+  }
+  Object.assign(g, { phase: 'memorize', deadline: env.now + g.settings.memorize * SECOND });
 }
 
 function open(g: Game, env: Env): void {
@@ -460,7 +493,8 @@ function presence(g: Game, player: number, present: boolean, env: Env): Outcome 
     if (wasEmpty) g.deadline = from + (!g.players[g.current]!.present ? AWAY_SECONDS : g.power ? g.settings.power : g.settings.turn) * SECOND;
     // Coming back does not add time: losing signal must not be a way to think longer.
     else if (!present && g.current === player) g.deadline = Math.min(g.deadline, from + AWAY_SECONDS * SECOND);
-  } else if (g.phase === 'reveal') {
+  } else if (g.phase === 'choose') memorizeIfChosen(g, env);
+  else if (g.phase === 'reveal') {
     if (g.deadline !== null) goOnIfReady(g, env);
     else if (presentCount(g) >= MIN_PLAYERS) deal(g, env);
   }
@@ -475,7 +509,7 @@ function leave(g: Game, player: number, env: Env): Outcome {
   g.pile.unshift(...them.slots.filter((c) => c !== null));
   if (theirTurn && g.drawn) g.pile.unshift(g.drawn);
   if (theirTurn) g.drawn = null;
-  Object.assign(them, { slots: [], present: false, out: true, ready: false });
+  Object.assign(them, { slots: [], present: false, out: true, ready: false, seeing: [] });
   g.exposed = g.exposed.filter((e) => e.player !== player);
   g.peeks = g.peeks.filter((e) => e.player !== player && e.viewer !== player);
   g.moves.push({ type: 'left', player });
@@ -484,6 +518,7 @@ function leave(g: Game, player: number, env: Env): Outcome {
     if (g.drawn) g.pile.unshift(g.drawn);
     Object.assign(g, { phase: 'finished', deadline: null, window: null, drawn: null, power: null, exposed: [], peeks: [], traded: [] });
   } else if (theirTurn) nextTurn(g, env);
+  else if (g.phase === 'choose') memorizeIfChosen(g, env);
   else if (g.phase === 'reveal' && g.deadline !== null) goOnIfReady(g, env);
   return 'done';
 }
@@ -492,7 +527,8 @@ function leave(g: Game, player: number, env: Env): Outcome {
 
 function wake(g: Game, env: Env): Outcome {
   if (g.deadline === null || env.now < endOf(g, g.deadline)) return 'ignored';
-  if (g.phase === 'memorize') open(g, env);
+  if (g.phase === 'choose') memorize(g, env);
+  else if (g.phase === 'memorize') open(g, env);
   else if (g.phase === 'turn') playForThem(g, env);
   else goOn(g, env);
   return 'done';
@@ -513,4 +549,4 @@ function playForThem(g: Game, env: Env): void {
 }
 
 /** Only where a player's own action could be on its way. */
-const endOf = (g: Game, deadline: number): number => deadline + (g.phase === 'turn' ? GRACE_MS : 0);
+const endOf = (g: Game, deadline: number): number => deadline + (g.phase === 'turn' || g.phase === 'choose' ? GRACE_MS : 0);

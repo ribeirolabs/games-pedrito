@@ -73,7 +73,7 @@ export class Host {
     const known = new Set<string>(g.discard.slice(-1));
     if (g.drawn && g.current === you) known.add(g.drawn);
     g.players.forEach((p, i) => p.slots.forEach((c, slot) => {
-      if (c && (open || (g.phase === 'memorize' && i === you && slot >= 4 - g.settings.seen) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now)
+      if (c && (open || (g.phase === 'memorize' && i === you && g.players[you]!.seeing.includes(slot)) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now)
         || (g.phase === 'turn' && g.peeks.some((e) => e.viewer === you && e.player === i && e.slot === slot && e.until > this.now)))) known.add(c);
     }));
     // Two cards thrown at once are both shown, although only one ends on top.
@@ -84,7 +84,7 @@ export class Host {
 
     // Put another card in every place they may not see: their message has to stay the same to the letter.
     const deck = deckFor(g.settings), swap = (c: Card): Card => deck[(deck.indexOf(c) + 1) % deck.length]!;
-    const maySee = (i: number, slot: number) => open || (g.phase === 'memorize' && i === you && slot >= 4 - g.settings.seen)
+    const maySee = (i: number, slot: number) => open || (g.phase === 'memorize' && i === you && g.players[you]!.seeing.includes(slot))
       || g.exposed.some((e) => e.player === i && e.slot === slot) || g.peeks.some((e) => e.viewer === you && e.player === i && e.slot === slot);
     const twin: Game = {
       ...g, pile: g.pile.map(swap), discard: g.discard.map((c, i, all) => (i === all.length - 1 ? c : swap(c))), drawn: g.drawn && g.current !== you ? swap(g.drawn) : g.drawn,
@@ -126,11 +126,11 @@ export class Host {
   }
 }
 
-/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack with jokers, every card worth its rank, and
- * a 7, 8 or 9 that does nothing, unless `settings` says otherwise. */
+/** Two players or more, past the memorizing, with player 0 to move, known cards and the quick discard still closed to drawing. One pack with jokers, every card worth its rank,
+ * all four cards seen at the start, and a 7, 8 or 9 that does nothing, unless `settings` says otherwise. */
 export function table(setup: { hands: string[]; top: string; next?: string }, settings: Partial<Settings> = {}): Host {
   for (let seed = 1; ; seed++) {
-    const h = new Host(setup.hands.length, { decks: 1, jokers: 1, queen: 0, powers: 0, ...settings }, seed);
+    const h = new Host(setup.hands.length, { decks: 1, jokers: 1, queen: 0, powers: 0, seen: 4, ...settings }, seed);
     if (h.game.first !== 0) continue;
     return h.pass(h.game.settings.memorize).arrange(setup);
   }

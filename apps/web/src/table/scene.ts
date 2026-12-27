@@ -75,6 +75,8 @@ export class Scene {
   /** For a 9: yours, chosen first. */
   private offer: Body | null = null;
   private peeked: Body | null = null;
+  /** At the start of a round: the places they tapped to see. */
+  private seeing: number[] = [];
   private announcing = false;
   /** The others' cards have the whole table, big enough for a finger. */
   private focus = false;
@@ -123,13 +125,14 @@ export class Scene {
     if (key !== this.key) {
       this.key = key;
       this.sent = null;
-      if (!before) this.match();
+      if (!before) { this.seeing = [...v.seeing]; this.match(); }
       else {
         const wasMine = this.free();
         // The same step can be told twice, after a lost signal.
         const isNew = step !== this.step;
         if (isNew) for (const move of v.moves) this.play(move, before);
         this.match();
+        if (before.phase === 'choose' && v.phase === 'memorize') this.openSeen();
         if (isNew && v.moves.length && v.moves.at(-1)!.type !== 'revealed') this.say(movesText(v.moves, this.name, v.you));
         if (v.phase === 'finished' && before.phase !== 'finished') { S.win(); this.fx.confetti(); }
         if (!wasMine && this.free()) S.turn();
@@ -273,6 +276,7 @@ export class Scene {
     const v = this.p.view;
     this.run++;
     this.telling = null;
+    this.seeing = [];
     this.bodies.forEach((b) => this.kill(b));
     this.hands = v.players.map(() => []);
     this.pile = [];
@@ -288,6 +292,14 @@ export class Scene {
       this.hands[p]![slot] = b;
       if (p === v.you && v.players[p]!.slots[slot] !== 'down') { b.held = true; this.later(150 + players.length * most * (calm ? 15 : 45) + 250 + slot * 90, () => { b.held = false; S.flip(slot); this.arrange(); }); }
     }
+  }
+
+  /** The ones they chose, one after the other. */
+  private openSeen(): void {
+    this.hands[this.p.view.you]?.filter((b) => b?.shown).forEach((b, i) => {
+      b!.held = true;
+      this.later(150 + i * 140, () => { b!.held = false; S.flip(i); this.arrange(); });
+    });
   }
 
   private landed(): void {
@@ -355,6 +367,8 @@ export class Scene {
   private free(): boolean { const { turn } = this.p.view; return this.mine() && !turn!.drew && !turn!.power && !this.waiting(); }
   private standing(): string { return `${this.waiting()} ${this.free()}`; }
   private count(): number { return this.p.view.players[this.p.view.you]?.slots.filter((c) => c !== null).length ?? 0; }
+  /** Still has cards to pick for the start. */
+  private choosing(): boolean { const { phase, players, you } = this.p.view; return phase === 'choose' && !players[you]!.ready; }
   private over(): boolean { return this.p.view.phase === 'reveal' || this.p.view.phase === 'finished'; }
   /** Your place, then the others in the order they play. */
   private order(): number[] {
@@ -364,6 +378,7 @@ export class Scene {
   /** Tapping one of your cards does something. */
   private canTapMine(): boolean {
     const v = this.p.view, using = this.using();
+    if (v.phase === 'choose') return this.choosing();
     if (v.phase !== 'turn') return false;
     if (using && using !== '8') return using === '7' || !this.offer;
     if (using) return !this.focus && v.snapOpen && this.count() > 2;
@@ -397,6 +412,7 @@ export class Scene {
 
   private tap(b: Body): void {
     const v = this.p.view, { turn, discard, you } = v;
+    if (this.choosing()) return this.look(this.hands[you]!.indexOf(b));
     if (!turn || v.phase !== 'turn') return;
     if (b === this.pile.at(-1) || b === this.drawn) {
       if (v.drawn) return this.act({ type: 'discard', turn: turn.id });
@@ -421,6 +437,18 @@ export class Scene {
     if (v.drawn) return this.act({ type: 'swap', turn: turn.id, slot });
     if (this.taking && discard) return this.act({ type: 'take', turn: turn.id, discard: discard.id, slot });
     if (discard && !b.wrong && performance.now() - this.played > DOUBLE_TAP_MS) { this.played = performance.now(); this.p.send({ type: 'snap', discard: discard.id, slots: [slot] }); }
+  }
+
+  private look(slot: number): void {
+    const { round, settings } = this.p.view, at = this.seeing.indexOf(slot);
+    if (slot < 0) return;
+    if (at >= 0) this.seeing.splice(at, 1);
+    else if (this.seeing.length < settings.seen) this.seeing.push(slot);
+    else return;
+    this.hands[this.p.view.you]![slot]?.kick(1.5);
+    S.tap();
+    this.p.send({ type: 'look', round, slots: [...this.seeing] });
+    this.arrange();
   }
 
   private choose(b: Body): void {
@@ -463,7 +491,7 @@ export class Scene {
     const most = Math.max(...others.map((i) => v.players[i]!.slots.length), over ? v.players[v.you]!.slots.length : 0);
     const spots = this.spots = over ? gridFor(l, [...others, ...players.filter((p) => p === v.you)], l.top - 4, l.foot - (l.big ? 84 : 54), most, 17)
       : focus ? gridFor(l, others, l.top - 4, l.foot - (l.big ? 140 : 86), most, 6) : null;
-    const holes: Place[] = [], tapMine = this.canTapMine(), tapTheirs = this.canTapTheirs();
+    const holes: Place[] = [], tapMine = this.canTapMine(), tapTheirs = this.canTapTheirs(), seeing = v.phase !== 'choose' ? [] : this.choosing() ? this.seeing : v.seeing;
 
     for (const p of players) {
       const mine = p === v.you, away = mine && focus, spot = spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]);
@@ -471,9 +499,9 @@ export class Scene {
       hand.forEach((b, slot) => {
         const to = spotIn(at, slot, hand.length);
         if (!b) { holes.push(to); return; }
-        const chosen = b === this.offer || !!this.pairing?.includes(b), up = b.shown && !b.held, peeking = b === this.peeked && up;
+        const chosen = (mine && seeing.includes(slot)) || b === this.offer || !!this.pairing?.includes(b), up = b.shown && !b.held, peeking = b === this.peeked && up;
         b.to = b === this.offer && focus ? { x: l.width - (l.big ? 60 : 40), y: l.foot - (l.big ? 70 : 42), w: l.big ? 74 : 46, rot: 4, up: false, z: 90 }
-          : { ...to, y: to.y - (chosen ? to.w * .1 : 0), rot: 0, up, z: 10 + slot + (peeking || b.wrong ? 80 : 0), slow: !!spots };
+          : { ...to, y: to.y - (chosen && v.phase !== 'choose' ? to.w * .1 : 0), rot: 0, up, z: 10 + slot + (peeking || b.wrong ? 80 : 0), slow: !!spots };
         if (peeking) {
           // Someone else's card is small on a phone, so the one you look at comes closer.
           const w = b.to.w = mine ? to.w * 1.12 : Math.max(to.w * 1.3, l.me.w);
@@ -565,7 +593,11 @@ export class Scene {
     const snapping = v.phase === 'turn' && waiting && (!using || (using === '8' && !focus && !this.announcing)) && !this.pairing && !v.drawn;
     const drawnRank = v.settings.powers && v.drawn ? POWERS[v.drawn[0] as Power] : undefined;
     let status = '', hint = '';
-    if (v.phase === 'memorize') { status = 'Decore suas cartas'; hint = this.memorizing(); }
+    if (v.phase === 'choose') {
+      const { seen } = v.settings;
+      status = this.choosing() ? `Escolha ${seen === 1 ? '1 carta' : `${seen} cartas`} para ver` : 'Esperando os outros';
+      hint = this.starting();
+    } else if (v.phase === 'memorize') { status = 'Decore suas cartas'; hint = this.starting(); }
     else if (v.phase === 'finished') {
       const who = v.winners ?? [];
       status = who.length === 1 ? (who[0] === v.you ? 'Você venceu!' : `${this.name(who[0]!)} venceu!`) : `${who.map(this.name).join(' e ')} dividiram a vitória!`;
@@ -596,7 +628,7 @@ export class Scene {
     this.root.classList.toggle('snapping', snapping);
     // The ring goes on around the card while the player does something else.
     this.root.classList.toggle('open', v.phase === 'turn' && waiting && !focus);
-    this.root.classList.toggle('dim', over || focus || v.phase === 'memorize');
+    this.root.classList.toggle('dim', over || focus || v.phase === 'choose' || v.phase === 'memorize');
 
     const back = (label: string, go: () => void): Button => ({ label, do: () => { go(); S.tap(); this.arrange(); } });
     const canPair = v.phase === 'turn' && !using && this.count() >= 4, buttons: Button[] = [];
@@ -621,9 +653,12 @@ export class Scene {
     actions.dataset.sig = sig;
     actions.innerHTML = buttons.map((b, i) => `<button type="button" class="${b.look ?? ''}" data-i="${i}"${b.off ? ' disabled' : ''}>${b.label}</button>`).join('');
   }
-  private memorizing(): string {
-    const { deadline } = this.p.view;
-    return deadline === null ? '' : `Elas fecham em ${Math.max(0, Math.ceil((deadline - this.now()) / 1000))} s`;
+  /** What the clock says before the first turn. */
+  private starting(): string {
+    const { deadline, phase } = this.p.view;
+    if (deadline === null) return '';
+    const left = `${Math.max(0, Math.ceil((deadline - this.now()) / 1000))} s`;
+    return phase === 'memorize' ? `Elas fecham em ${left}` : this.choosing() ? `Toque nelas: ${left}` : `As cartas abrem em até ${left}`;
   }
 
   // ---- Big moments
@@ -693,7 +728,7 @@ export class Scene {
       this.arrange();
     }
     if (this.waiting()) this.at.ring.style.setProperty('--p', String(clamp((turn!.from! - now) / (settings.snap * 1000 || 1), 0, 1)));
-    if (v.deadline === null || (v.phase !== 'turn' && v.phase !== 'memorize')) return;
+    if (v.deadline === null || (v.phase !== 'turn' && v.phase !== 'choose' && v.phase !== 'memorize')) return;
     const left = (v.deadline - now) / 1000, whole = Math.ceil(left);
     if (turn) {
       const full = !v.players[turn.player]!.present ? AWAY_SECONDS : turn.power ? settings.power : settings.turn;
@@ -701,8 +736,8 @@ export class Scene {
     }
     if (whole === this.second) return;
     this.second = whole;
-    if (v.phase === 'memorize') this.at.prompt.lastElementChild!.textContent = this.memorizing();
-    if (whole > 0 && whole <= 5 && (v.phase === 'memorize' || this.mine())) S.tick(5 - whole);
+    if (v.phase !== 'turn') this.at.prompt.lastElementChild!.textContent = this.starting();
+    if (whole > 0 && whole <= 5 && (v.phase === 'memorize' || this.choosing() || this.mine())) S.tick(5 - whole);
   }
 }
 

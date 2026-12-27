@@ -34,7 +34,9 @@ test('only the host starts and sets the rules, and only in the lobby', () => {
 });
 
 test('each sees only their own cards, and a late action changes nothing', () => {
-  const state = playing(3);
+  let state = playing(3);
+  expect(game.view(state, seat('2'), 0).match!.players.flatMap((p) => p.slots).every((c) => c === 'down')).toBe(true);
+  for (const id of ['1', '2', '3']) state = ok(game.act(state, { type: 'play', action: { type: 'look', round: 1, slots: [0, 3] } }, seat(id), env()));
   const { match } = game.view(state, seat('2'), 0);
   expect(match!.you).toBe(1);
   expect(match!.players.map((p) => p.slots.filter((c) => c !== 'down').length)).toEqual([0, 2, 0]);
