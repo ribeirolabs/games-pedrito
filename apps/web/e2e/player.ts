@@ -26,8 +26,9 @@ export class Player {
     if (message.type !== 'view') { if (CARD.test(text)) this.leaks.push(text); return; }
     if (!match) { this.view = null; return; }
     this.frames++;
-    const missed = match.moves.flatMap((m) => (m.type === 'missed' ? [m.card] : []));
-    const allowed = new Set<string>([match.discard?.card, match.drawn, ...missed].filter((c) => c != null));
+    const missed = match.moves.flatMap((m) => (m.type === 'missed' ? m.cards : []));
+    const thrown = match.moves.flatMap((m) => (m.type === 'snapped' || m.type === 'paired' ? m.cards : []));
+    const allowed = new Set<string>([match.discard?.card, match.drawn, ...missed, ...thrown].filter((c) => c != null));
     const over = match.phase === 'reveal' || match.phase === 'finished';
     match.players.forEach((p, i) => p.slots.forEach((c) => {
       if (c === null || c === 'down') return;

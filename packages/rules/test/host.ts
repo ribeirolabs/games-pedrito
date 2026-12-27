@@ -75,6 +75,8 @@ export class Host {
     g.players.forEach((p, i) => p.slots.forEach((c, slot) => {
       if (c && (open || (g.phase === 'memorize' && i === you) || g.exposed.some((e) => e.player === i && e.slot === slot && e.until > this.now))) known.add(c);
     }));
+    // Two cards thrown at once are both shown, although only one ends on top.
+    for (const m of g.moves) if (m.type === 'snapped' || m.type === 'paired') m.cards.forEach((c) => known.add(c));
     // Reads the message as an attacker would: as text.
     const text = JSON.stringify(viewFor(g, you));
     for (const [word] of text.matchAll(/\b(?:[2-9TJQKA][shdc]|X[12])\b/g)) if (!known.has(word)) throw new Error(`Player ${you} was sent ${word} in ${g.phase}`);

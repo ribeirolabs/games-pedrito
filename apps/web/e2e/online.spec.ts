@@ -28,7 +28,7 @@ test('four devices play a whole match, racing for every quick discard', async ({
       // Everyone who holds that card goes for it at the same moment.
       const able = players.flatMap((p, i) => {
         const slot = p.known.findIndex((c) => c?.[0] === card[0]);
-        return slot >= 0 ? [{ p, i, slot }] : [];
+        return slot >= 0 && v.players[i]!.slots.filter((c) => c !== null).length > 2 ? [{ p, i, slot }] : [];
       });
       if (able.length) {
         const gaps = () => host.view!.players.map((x) => x.slots.filter((c) => c === null).length);

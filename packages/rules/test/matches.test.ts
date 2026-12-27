@@ -19,7 +19,10 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
     else if (g.window && chance(50)) {
       // Often a good memory, sometimes not, sometimes for a card that is long gone.
       const right = me.slots.findIndex((c) => c && matches(c, h.top));
-      if (right >= 0 || chance(15)) h.say(player, { type: 'snap', slot: right >= 0 && chance(80) ? right : slot, discard: g.discardId - (chance(10) ? 1 : 0) });
+      if (right >= 0 || chance(15)) h.say(player, { type: 'snap', slots: [right >= 0 && chance(80) ? right : slot], discard: g.discardId - (chance(10) ? 1 : 0) });
+    } else if (g.phase === 'turn' && g.current !== player && chance(40)) {
+      const same = me.slots.flatMap((c, a) => me.slots.flatMap((d, b) => (c && d && a < b && matches(c, d) ? [[a, b] as const] : [])))[0];
+      if (same || chance(10)) h.say(player, { type: 'pair', slots: same ?? [0, 1] });
     } else if (g.phase === 'turn' && (g.current === player || chance(10))) {
       if (g.drawn) h.say(player, chance(70) ? { type: 'swap', slot } : { type: 'discard' });
       else h.say(player, chance(8) ? { type: 'pedrito' } : chance(30) ? { type: 'take', slot } : { type: 'draw' });
@@ -30,13 +33,13 @@ test.each(Array.from({ length: 200 }, (_, i) => i + 1))('random match %i', (seed
     if (now.phase !== 'turn') expect(now.drawn).toBeNull();
     now.players.forEach((p, k) => {
       // Places never move and never go away within a round.
+      if (!p.out) expect(p.slots.filter((c) => c !== null).length).toBeGreaterThanOrEqual(2);
       if (now.round === g.round && !p.out) expect(p.slots.length).toBeGreaterThanOrEqual(g.players[k]!.slots.length);
     });
     if (now.phase === 'reveal' && g.phase !== 'reveal') {
-      const { callPenalty } = now.settings, { caller, emptied } = now.result!;
-      expect(now.result).toEqual(scoreRound({ hands: now.players.map((p) => (p.out ? null : p.slots.filter((c): c is Card => c !== null))), caller, emptied, callPenalty }));
+      const { callPenalty } = now.settings, { caller } = now.result!;
+      expect(now.result).toEqual(scoreRound({ hands: now.players.map((p) => (p.out ? null : p.slots.filter((c): c is Card => c !== null))), caller, callPenalty }));
       now.players.forEach((p, k) => expect(p.total).toBe((now.round === g.round ? g.players[k]!.total : NaN) + (now.result!.players[k]?.points ?? 0)));
-      expect((caller === null) !== (emptied === null)).toBe(true);
     }
   }
   const g = h.game, left = g.players.filter((p) => !p.out), totals = g.players.map((p) => (p.out ? Infinity : p.total));

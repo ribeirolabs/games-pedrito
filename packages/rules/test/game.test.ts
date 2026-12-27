@@ -28,7 +28,7 @@ describe('the start', () => {
 
   test('the first card on the discard pile can be matched', () => {
     const h = table({ ...two, top: '7s' });
-    expect(h.say(1, { type: 'snap', slot: 0 })).toBe('done');
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
   });
 
   test('who begins goes round the table', () => {
@@ -95,7 +95,7 @@ describe('a turn', () => {
 
   test('no swapping into an empty place', () => {
     const h = table({ ...two, top: '2h' });
-    h.say(0, { type: 'snap', slot: 0 });
+    h.say(0, { type: 'snap', slots: [0] });
     h.say(0, { type: 'draw' });
     expect(h.say(0, { type: 'swap', slot: 0 })).toBe('bad-move');
   });
@@ -113,7 +113,7 @@ describe('the quick discard', () => {
 
   test('out of turn, a match leaves an empty place and nothing moves', () => {
     const h = seven();
-    expect(h.say(2, { type: 'snap', slot: 0 })).toBe('done');
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
     expect(h.slots(2)).toEqual([null, '2c', '3c', '4c']);
     expect(h.view(0).players[2]!.slots).toEqual([null, 'down', 'down', 'down']);
     expect(h.top).toBe('7d');
@@ -122,54 +122,54 @@ describe('the quick discard', () => {
 
   test('only the first counts, and whoever is later pays nothing and shows nothing', () => {
     const h = seven(), discard = h.game.discardId;
-    h.say(2, { type: 'snap', slot: 0, discard });
+    h.say(2, { type: 'snap', slots: [0], discard });
     const stored = h.stored;
-    expect(h.say(1, { type: 'snap', slot: 0, discard })).toBe('late');
-    expect(h.say(1, { type: 'snap', slot: 3, discard })).toBe('late');
+    expect(h.say(1, { type: 'snap', slots: [0], discard })).toBe('late');
+    expect(h.say(1, { type: 'snap', slots: [3], discard })).toBe('late');
     expect(h.stored).toBe(stored);
   });
 
   test('the matching card does not start another one', () => {
     const h = seven();
-    h.say(2, { type: 'snap', slot: 0 });
+    h.say(2, { type: 'snap', slots: [0] });
     expect(h.view(1).snapOpen).toBe(false);
-    expect(h.say(1, { type: 'snap', slot: 0 })).toBe('late');
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('late');
   });
 
   test('a wrong one is shown to all for a moment, goes back and costs a card', () => {
     const h = seven();
-    expect(h.say(1, { type: 'snap', slot: 1 })).toBe('done');
+    expect(h.say(1, { type: 'snap', slots: [1] })).toBe('done');
     for (const p of [0, 1, 2]) expect(h.view(p).players[1]!.slots).toEqual(['down', '8h', 'down', 'down', 'down']);
     expect(h.slots(1)).toEqual(['7h', '8h', '9h', 'Th', '6h']);
-    expect(h.game.moves).toEqual([{ type: 'missed', player: 1, slot: 1, card: '8h', extra: [4] }]);
+    expect(h.game.moves).toEqual([{ type: 'missed', player: 1, slots: [1], cards: ['8h'], extra: [4] }]);
     h.pass(3);
     for (const p of [0, 1, 2]) expect(JSON.stringify(h.view(p))).not.toContain('8h');
   });
 
   test('a wrong one leaves it open, for them too', () => {
     const h = seven();
-    h.say(1, { type: 'snap', slot: 1 });
-    expect(h.say(1, { type: 'snap', slot: 1 })).toBe('late'); // a double tap
+    h.say(1, { type: 'snap', slots: [1] });
+    expect(h.say(1, { type: 'snap', slots: [1] })).toBe('late'); // a double tap
     expect(h.slots(1)).toHaveLength(5);
-    h.say(1, { type: 'snap', slot: 2 });
+    h.say(1, { type: 'snap', slots: [2] });
     expect(h.slots(1)).toHaveLength(6);
-    expect(h.say(1, { type: 'snap', slot: 0 })).toBe('done');
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
     expect(h.slots(1)[0]).toBeNull();
   });
 
   test('a penalty card goes into the first empty place', () => {
     const h = seven();
-    h.say(1, { type: 'snap', slot: 0 });
+    h.say(1, { type: 'snap', slots: [0] });
     h.say(1, { type: 'draw' });
     h.say(1, { type: 'discard' });
-    h.say(1, { type: 'snap', slot: 3 });
+    h.say(1, { type: 'snap', slots: [3] });
     expect(h.slots(1)).toEqual(['Jh', '8h', '9h', 'Th']);
   });
 
   test('the penalty is a setting', () => {
     for (const snapPenalty of [0, 2, 3]) {
       const h = seven({ snapPenalty });
-      h.say(1, { type: 'snap', slot: 1 });
+      h.say(1, { type: 'snap', slots: [1] });
       expect(h.slots(1)).toHaveLength(4 + snapPenalty);
     }
   });
@@ -180,7 +180,7 @@ describe('the quick discard', () => {
     expect(h.say(1, { type: 'take', slot: 0 })).toBe('wait');
     h.pass(2.9);
     expect(h.say(1, { type: 'draw' })).toBe('wait');
-    h.say(2, { type: 'snap', slot: 0 });
+    h.say(2, { type: 'snap', slots: [0] });
     expect(h.say(1, { type: 'draw' })).toBe('done');
   });
 
@@ -190,32 +190,123 @@ describe('the quick discard', () => {
     expect(h.view(2).snapOpen).toBe(true);
     h.say(1, { type: 'draw' });
     expect(h.view(2).snapOpen).toBe(false);
-    expect(h.say(2, { type: 'snap', slot: 0, discard })).toBe('late');
+    expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('late');
 
     const taken = seven(), id = taken.game.discardId;
     taken.pass(3).say(1, { type: 'take', slot: 1 });
-    expect(taken.say(2, { type: 'snap', slot: 0, discard: id })).toBe('late');
+    expect(taken.say(2, { type: 'snap', slots: [0], discard: id })).toBe('late');
   });
 
   test('taking a card that was just covered does nothing', () => {
     const h = seven().pass(3), discard = h.game.discardId;
-    h.say(2, { type: 'snap', slot: 0 });
+    h.say(2, { type: 'snap', slots: [0] });
     expect(h.say(1, { type: 'take', slot: 0, discard })).toBe('late');
     expect(h.game.current).toBe(1);
   });
 
   test('a card replaced while it is being shown is not shown any more', () => {
     const h = table(two, { expose: 10 });
-    h.say(0, { type: 'snap', slot: 0 });
+    h.say(0, { type: 'snap', slots: [0] });
     h.pass(3).say(0, { type: 'take', slot: 0 });
     expect(h.view(1).players[0]!.slots[0]).toBe('down');
   });
 
-  test('getting rid of the last card ends the round at once', () => {
-    const h = table({ hands: ['2s 3s', '7h'], top: '7s' });
-    h.say(1, { type: 'snap', slot: 0 });
-    expect(h.game.phase).toBe('reveal');
-    expect(h.game.result).toMatchObject({ emptied: 1, caller: null, players: [{ points: 5 }, { points: 0 }] });
+  test('two at once, when both match', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '7h 7d 9h Th'], top: '7s' });
+    expect(h.say(1, { type: 'snap', slots: [0, 1] })).toBe('done');
+    expect(h.slots(1)).toEqual([null, null, '9h', 'Th']);
+    expect(h.game.discard).toEqual(['7s', '7h', '7d']);
+    expect(h.game.moves).toEqual([{ type: 'snapped', player: 1, slots: [0, 1], cards: ['7h', '7d'] }]);
+    expect(h.view(0).snapOpen).toBe(false);
+  });
+
+  test('two at once with one wrong: both are shown, both go back, one penalty', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '7h 8d 9h Th'], top: '7s' });
+    expect(h.say(1, { type: 'snap', slots: [0, 1] })).toBe('done');
+    expect(h.view(0).players[1]!.slots).toEqual(['7h', '8d', 'down', 'down', 'down']);
+    h.pass(3);
+    expect(h.view(0).players[1]!.slots).toEqual(['down', 'down', 'down', 'down', 'down']);
+    expect(h.view(0).snapOpen).toBe(true);
+  });
+
+  test('two that match each other but not the discard are wrong', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '8h 8d 9h Th'], top: '7s' });
+    h.say(1, { type: 'snap', slots: [0, 1] });
+    expect(h.slots(1)).toHaveLength(5);
+  });
+
+  test('nobody goes below two cards, and trying costs and shows nothing', () => {
+    const h = table({ hands: ['7c 8c', '7h 7d 9h'], top: '7s' }), stored = h.stored;
+    for (const slots of [[0], [1]] as const) expect(h.say(0, { type: 'snap', slots })).toBe('too-few-cards');
+    expect(h.say(1, { type: 'snap', slots: [0, 1] })).toBe('too-few-cards');
+    expect(h.stored).toBe(stored);
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.game.phase).toBe('turn');
+  });
+});
+
+describe('a pair out of turn', () => {
+  const setup = { hands: ['2s 3s 4s 5s', '7h 9h 7d Th', '8d 8c Kh Ks'], top: 'Qs', next: '6h' };
+  /** Player 0 has drawn and is thinking. */
+  const thinking = (settings = {}) => {
+    const h = table(setup, settings).pass(3);
+    h.say(0, { type: 'draw' });
+    return h;
+  };
+
+  test('goes, whatever is on the discard pile, and the turn goes on', () => {
+    const h = thinking();
+    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('done');
+    expect(h.slots(1)).toEqual([null, '9h', null, 'Th']);
+    expect(h.game).toMatchObject({ current: 0, drawn: '6h', moves: [{ type: 'paired', player: 1, slots: [0, 2], cards: ['7h', '7d'] }] });
+    expect(h.say(0, { type: 'discard' })).toBe('done');
+  });
+
+  test('a red and a black king are a pair', () => expect(thinking().say(2, { type: 'pair', slots: [2, 3] })).toBe('done'));
+
+  test('opens no quick discard', () => {
+    const h = thinking();
+    h.say(1, { type: 'pair', slots: [0, 2] });
+    expect(h.view(2).snapOpen).toBe(false);
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('late');
+  });
+
+  test('a wrong one shows both, puts them back and costs one card', () => {
+    const h = thinking();
+    expect(h.say(1, { type: 'pair', slots: [0, 1] })).toBe('done');
+    expect(h.view(0).players[1]!.slots).toEqual(['7h', '9h', 'down', 'down', 'down']);
+    expect(h.say(1, { type: 'pair', slots: [0, 1] })).toBe('late'); // a double tap
+    expect(h.slots(1)).toHaveLength(5);
+    h.pass(3);
+    expect(h.view(0).players[1]!.slots).not.toContain('7h');
+  });
+
+  test('not in your own turn, and not while a quick discard is open', () => {
+    const h = table(setup);
+    expect(h.say(1, { type: 'pair', slots: [0, 2] })).toBe('wait');
+    h.pass(3).say(0, { type: 'draw' });
+    expect(h.say(0, { type: 'pair', slots: [0, 1] })).toBe('bad-move');
+  });
+
+  test('once the card has landed it is too late, without a penalty', () => {
+    const h = thinking(), { turn } = h.game;
+    h.say(0, { type: 'discard' });
+    expect(h.say(1, { type: 'pair', slots: [0, 1], turn })).toBe('late');
+    expect(h.slots(1)).toHaveLength(4);
+  });
+
+  test('taking a discard that a pair just covered does nothing', () => {
+    const h = table({ ...setup, top: '8s' }).pass(3);
+    h.say(2, { type: 'snap', slots: [0] });
+    const discard = h.game.discardId;
+    h.say(1, { type: 'pair', slots: [0, 2] });
+    expect(h.say(0, { type: 'take', slot: 0, discard })).toBe('late');
+  });
+
+  test('it needs four cards', () => {
+    const h = table({ hands: ['2s 3s', '7h 7d 9h'], top: 'Qs' }).pass(3);
+    h.say(0, { type: 'draw' });
+    expect(h.say(1, { type: 'pair', slots: [0, 1] })).toBe('too-few-cards');
   });
 });
 
@@ -233,7 +324,7 @@ describe('Pedrito', () => {
   test('it waits for the quick discard, like drawing', () => {
     const h = table({ ...three, top: '7s', next: '' });
     expect(h.say(0, { type: 'pedrito' })).toBe('wait');
-    expect(h.say(2, { type: 'snap', slot: 0 })).toBe('done');
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
     expect(h.say(0, { type: 'pedrito' })).toBe('done');
     expect(h.game.result!.players[2]?.sum).toBe(9);
   });
@@ -241,7 +332,7 @@ describe('Pedrito', () => {
   test('a quick discard that comes after it is too late', () => {
     const h = table({ ...three, top: '7s', next: '' }).pass(3), discard = h.game.discardId;
     h.say(0, { type: 'pedrito' });
-    expect(h.say(2, { type: 'snap', slot: 0, discard })).toBe('late');
+    expect(h.say(2, { type: 'snap', slots: [0], discard })).toBe('late');
   });
 
   test('the penalty is a setting', () => {
@@ -338,7 +429,7 @@ describe('someone leaves for good', () => {
     expect(h.run({ type: 'leave', player: 0 })).toBe('done');
     expect(h.game).toMatchObject({ phase: 'turn', current: 1, drawn: null });
     expect(h.game.pile.slice(0, 5).sort()).toEqual(['2s', '3s', '4s', '5s', '7s']);
-    expect(h.say(0, { type: 'snap', slot: 0 })).toBe('bad-move');
+    expect(h.say(0, { type: 'snap', slots: [0] })).toBe('bad-move');
     expect(h.run({ type: 'presence', player: 0, present: true })).toBe('late');
     h.pass(3).say(1, { type: 'pedrito' });
     expect(h.game.result).toMatchObject({ caller: 1, players: [null, { sum: 34 }, { sum: 16 }] });
@@ -378,7 +469,7 @@ describe('the pile runs out', () => {
 
   test('also for a penalty', () => {
     const h = dry(0, 20);
-    h.say(0, { type: 'snap', slot: 0 });
+    h.say(0, { type: 'snap', slots: [0] });
     expect(h.slots(0)).toHaveLength(5);
     expect(h.top).toBe('Qs');
   });
@@ -386,7 +477,7 @@ describe('the pile runs out', () => {
   test('with no card anywhere there is no penalty, and time runs out as a pass', () => {
     const h = dry(0, 0);
     expect(h.view(0).canDraw).toBe(false);
-    h.say(0, { type: 'snap', slot: 0 });
+    h.say(0, { type: 'snap', slots: [0] });
     expect(h.slots(0)).toHaveLength(4);
     h.pass(3);
     expect(h.say(0, { type: 'draw' })).toBe('bad-move');

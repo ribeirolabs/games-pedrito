@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { DECK, DEFAULT_SETTINGS, matches, pointsOf, readAction, readSettings, scoreRound, SETTINGS_RANGE, winnersOf, type Card } from '../src/index.ts';
 
-const round = (hands: string[], caller: number | null, emptied: number | null = null) =>
-  scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, emptied, callPenalty: 10 });
+const round = (hands: string[], caller: number) =>
+  scoreRound({ hands: hands.map((h) => h.split(' ').filter(Boolean) as Card[]), caller, callPenalty: 10 });
 const points = (...args: Parameters<typeof round>) => round(...args).players.map((p) => p?.points);
 
 test('the deck has 54 different cards', () => {
@@ -26,7 +26,6 @@ describe('a round', () => {
   test('a caller with the least scores 0, the others their own', () => expect(points(['As 2s', '5h', 'Ks'], 0)).toEqual([0, 5, 13]));
   test('level is right too', () => expect(points(['5s', '5h'], 0)).toEqual([0, 5]));
   test('a wrong caller scores their own plus the penalty', () => expect(points(['6s', '5h', 'X1'], 0)).toEqual([16, 5, 0]));
-  test('an empty hand scores 0, nobody having called', () => expect(points(['', '5h'], null, 0)).toEqual([0, 5]));
 });
 
 test('the lowest total wins, together when level', () => {
@@ -47,6 +46,8 @@ test('settings from outside', () => {
 
 test('actions from outside', () => {
   expect(readAction({ type: 'swap', turn: 1, slot: 2, extra: 'x' })).toEqual({ type: 'swap', turn: 1, slot: 2 });
-  for (const bad of [null, 'draw', {}, { type: 'draw' }, { type: 'swap', turn: 1 }, { type: 'snap', discard: 1, slot: -1 }, { type: 'snap', discard: 1, slot: 0.5 }, { type: 'snap', discard: 1, slot: '__proto__' }, { type: 'win' }])
+  expect(readAction({ type: 'snap', discard: 1, slots: [3] })).toEqual({ type: 'snap', discard: 1, slots: [3] });
+  expect(readAction({ type: 'pair', turn: 1, slots: [3, 0] })).toEqual({ type: 'pair', turn: 1, slots: [3, 0] });
+  for (const bad of [null, 'draw', {}, { type: 'draw' }, { type: 'swap', turn: 1 }, ...[-1, 0.5, '__proto__', [], [-1], [0.5], ['0'], [1, 1], [0, 1, 2]].flatMap((slots) => [{ type: 'snap', discard: 1, slots }, { type: 'pair', turn: 1, slots }]), { type: 'pair', turn: 1, slots: [1] }, { type: 'win' }])
     expect(readAction(bad)).toBeNull();
 });

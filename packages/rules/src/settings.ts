@@ -1,6 +1,8 @@
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const CARDS_EACH = 4;
+/** Nobody can discard their way below this. */
+export const MIN_CARDS = 2;
 
 /** What the host may choose in the lobby. Times are in seconds. */
 export interface Settings {

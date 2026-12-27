@@ -1,11 +1,11 @@
 import { DECK, matches, shuffle, type Card, type RandomInt } from './cards.ts';
 import { scoreRound, type RoundResult } from './score.ts';
-import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_PLAYERS, REVEAL_SECONDS, type Settings } from './settings.ts';
+import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_SECONDS, type Settings } from './settings.ts';
 
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 2;
+const GAME_VERSION = 3;
 
 /**
  * memorize: everyone sees their own cards.
@@ -29,7 +29,7 @@ export interface Player {
 
 /**
  * What just happened, for the animations. Only the last step's, and only what everyone may know:
- * each card in here is face up on the table at that moment.
+ * each card in here is one that the whole table gets to see at that moment.
  */
 export type Move =
   | { type: 'dealt' }
@@ -40,9 +40,12 @@ export type Move =
   | { type: 'swapped'; player: number; slot: number; from: 'pile' | 'discard'; card: Card }
   /** The drawn card was discarded. */
   | { type: 'discarded'; player: number; card: Card }
-  | { type: 'snapped'; player: number; slot: number; card: Card }
-  /** A wrong quick discard. `extra` is where the penalty cards went. */
-  | { type: 'missed'; player: number; slot: number; card: Card; extra: number[] }
+  /** A right quick discard, of one card or two. The last one is on top. */
+  | { type: 'snapped'; player: number; slots: number[]; cards: Card[] }
+  /** Two of a kind, out of turn. */
+  | { type: 'paired'; player: number; slots: number[]; cards: Card[] }
+  /** A wrong quick discard or pair. `extra` is where the penalty cards went. */
+  | { type: 'missed'; player: number; slots: number[]; cards: Card[]; extra: number[] }
   | { type: 'called'; player: number }
   /** Out of time with nothing to draw. */
   | { type: 'passed'; player: number }
@@ -83,6 +86,9 @@ export interface Game {
   moves: Move[];
 }
 
+/** One place or two different ones. */
+export type Slots = readonly [number] | readonly [number, number];
+
 /** `turn` and `discard` say what the player was looking at, so that something that arrives late is not taken for something else. */
 export type Action =
   | { type: 'draw'; turn: number }
@@ -93,8 +99,10 @@ export type Action =
   /** The top of the discard pile into `slot`. */
   | { type: 'take'; turn: number; discard: number; slot: number }
   | { type: 'pedrito'; turn: number }
-  /** Quick discard, in your turn or not. */
-  | { type: 'snap'; discard: number; slot: number }
+  /** Quick discard of one card or two, in your turn or not. */
+  | { type: 'snap'; discard: number; slots: Slots }
+  /** Two of a kind, only while it is someone else's turn and before their card lands. */
+  | { type: 'pair'; turn: number; slots: readonly [number, number] }
   /** Ready for the next round. */
   | { type: 'next'; round: number };
 
@@ -107,8 +115,8 @@ export type GameEvent =
   /** The time `wakeAt` asked for has come. Too early or too often does no harm. */
   | { type: 'wake' };
 
-/** wait: the quick discard still has the table. */
-export type Refusal = 'not-your-turn' | 'wait' | 'bad-move';
+/** wait: the quick discard still has the table. too-few-cards: they would be left with fewer than `MIN_CARDS`. */
+export type Refusal = 'not-your-turn' | 'wait' | 'too-few-cards' | 'bad-move';
 
 /** What the rules need from outside. */
 export interface Env { now: number; randomInt: RandomInt }
@@ -169,6 +177,7 @@ function act(g: Game, player: number, a: Action, env: Env): Outcome {
   const me = g.players[player];
   if (!me || me.out) return 'bad-move';
   if (a.type === 'snap') return snap(g, player, a, env);
+  if (a.type === 'pair') return pair(g, player, a, env);
   if (a.type === 'next') {
     if (g.phase !== 'reveal' || a.round !== g.round || me.ready) return 'ignored';
     me.ready = true;
@@ -215,33 +224,56 @@ function act(g: Game, player: number, a: Action, env: Env): Outcome {
       if (mustWait(g, env.now)) return 'wait';
       g.moves.push({ type: 'called', player });
       // The round ends here. Nobody gets another turn.
-      endRound(g, env, { caller: player });
+      endRound(g, env, player);
       return 'done';
   }
 }
 
 /** Whoever arrives first wins, because the host hands over one event at a time. */
-function snap(g: Game, player: number, { discard, slot }: Extract<Action, { type: 'snap' }>, env: Env): Outcome {
+function snap(g: Game, player: number, { discard, slots }: Extract<Action, { type: 'snap' }>, env: Env): Outcome {
   // Too late, for whatever reason: no penalty, and nobody learns which card it was.
   if (!g.window || discard !== g.discardId) return 'ignored';
-  const me = g.players[player]!, card = me.slots[slot];
-  if (!card) return 'bad-move';
+  const top = g.discard.at(-1)!;
+  return throwCards(g, player, slots, 'snapped', (card) => matches(card, top), env);
+}
 
-  if (matches(card, g.discard.at(-1)!)) {
-    me.slots[slot] = null;
-    cover(g, player, slot);
-    land(g, card);
-    g.moves.push({ type: 'snapped', player, slot, card });
-    if (me.slots.every((c) => c === null)) endRound(g, env, { emptied: player });
+/** Two cards of the same rank, whatever lies on the discard pile, while someone else is busy with their turn. */
+function pair(g: Game, player: number, { turn, slots }: Extract<Action, { type: 'pair' }>, env: Env): Outcome {
+  // The card they were ahead of has landed, or it is another turn by now.
+  if (g.phase !== 'turn' || turn !== g.turn) return 'ignored';
+  if (player === g.current) return 'bad-move';
+  // Until the next player draws, only the card on the discard pile counts.
+  if (g.window) return 'wait';
+  const first = g.players[player]!.slots[slots[0]];
+  return throwCards(g, player, slots, 'paired', (card) => !!first && matches(card, first), env);
+}
+
+/** All of them right and they are gone, or any wrong and all are shown, go back and cost one penalty. */
+function throwCards(g: Game, player: number, slots: readonly number[], type: 'snapped' | 'paired', isRight: (card: Card) => boolean, env: Env): Outcome {
+  const me = g.players[player]!, cards = slots.map((slot) => me.slots[slot]).filter((c) => c != null);
+  if (cards.length !== slots.length) return 'bad-move';
+  // Said before looking at the cards, so that it gives nothing away.
+  if (me.slots.filter((c) => c !== null).length - cards.length < MIN_CARDS) return 'too-few-cards';
+
+  if (cards.every(isRight)) {
+    for (const slot of slots) {
+      land(g, me.slots[slot]!);
+      me.slots[slot] = null;
+      cover(g, player, slot);
+    }
+    g.moves.push({ type, player, slots: [...slots], cards });
     return 'done';
   }
 
   // Already lying face up as wrong: a second tap, not a second try.
-  if (g.exposed.some((e) => e.player === player && e.slot === slot)) return 'ignored';
+  if (slots.every((slot) => g.exposed.some((e) => e.player === player && e.slot === slot))) return 'ignored';
   const extra: number[] = [];
   for (let i = 0; i < g.settings.snapPenalty && canDraw(g); i++) extra.push(addCard(me, fromPile(g, env)));
-  g.exposed.push({ player, slot, until: env.now + g.settings.expose * SECOND });
-  g.moves.push({ type: 'missed', player, slot, card, extra });
+  for (const slot of slots) {
+    cover(g, player, slot);
+    g.exposed.push({ player, slot, until: env.now + g.settings.expose * SECOND });
+  }
+  g.moves.push({ type: 'missed', player, slots: [...slots], cards, extra });
   return 'done';
 }
 
@@ -336,9 +368,10 @@ function nextTurn(g: Game, env: Env): void {
   startTurn(g, next, env);
 }
 
-function endRound(g: Game, env: Env, { caller = null, emptied = null }: { caller?: number | null; emptied?: number | null }): void {
+/** Only a call ends a round. */
+function endRound(g: Game, env: Env, caller: number): void {
   const hands = g.players.map((p) => (p.out ? null : p.slots.filter((c) => c !== null)));
-  g.result = scoreRound({ hands, caller, emptied, callPenalty: g.settings.callPenalty });
+  g.result = scoreRound({ hands, caller, callPenalty: g.settings.callPenalty });
   g.players.forEach((p, i) => { p.total += g.result!.players[i]?.points ?? 0; });
   Object.assign(g, { phase: 'reveal', window: null, drawn: null, exposed: [], deadline: env.now + REVEAL_SECONDS * SECOND });
   g.moves.push({ type: 'revealed' });

@@ -1,11 +1,19 @@
-import type { Action } from './game.ts';
+import type { Action, Slots } from './game.ts';
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+/** One place, or two different ones. */
+function readSlots(value: unknown): Slots | null {
+  if (!Array.isArray(value) || !value.every(isCount)) return null;
+  const [a, b] = value as number[];
+  if (value.length === 1) return [a!];
+  return value.length === 2 && a !== b ? [a!, b!] : null;
+}
 
 /** An action from outside, already parsed from JSON. null when it is not one. Only known fields come through. */
 export function readAction(value: unknown): Action | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { type, turn, slot, discard, round } = value as Record<string, unknown>;
+  const { type, turn, slot, slots, discard, round } = value as Record<string, unknown>;
   switch (type) {
     case 'draw':
     case 'discard':
@@ -16,7 +24,11 @@ export function readAction(value: unknown): Action | null {
     case 'take':
       return isCount(turn) && isCount(discard) && isCount(slot) ? { type, turn, discard, slot } : null;
     case 'snap':
-      return isCount(discard) && isCount(slot) ? { type, discard, slot } : null;
+    case 'pair': {
+      const read = readSlots(slots);
+      if (type === 'snap') return isCount(discard) && read ? { type, discard, slots: read } : null;
+      return isCount(turn) && read?.length === 2 ? { type, turn, slots: read } : null;
+    }
     case 'next':
       return isCount(round) ? { type, round } : null;
     default:

@@ -16,6 +16,7 @@ const PROBLEMS: Record<string, string> = {
   'too-few-players': 'Precisa de pelo menos 2 jogadores.',
   'not-your-turn': 'Não é a sua vez.',
   wait: 'Espere: o descarte rápido está aberto.',
+  'too-few-cards': 'Você precisa ficar com pelo menos 2 cartas.',
   'bad-move': 'Essa jogada não vale agora.',
 };
 export const problemText = (code: string): string => PROBLEMS[code] ?? 'Algo deu errado.';
@@ -27,7 +28,8 @@ export function movesText(moves: readonly Move[], nameOf: (player: number) => st
       case 'drew': return moves.length === 1 ? `${nameOf(m.player)} comprou do monte` : [];
       case 'swapped': return m.from === 'pile' ? `${nameOf(m.player)} trocou uma carta` : `${nameOf(m.player)} pegou o descarte`;
       case 'discarded': return moves.some((x) => x.type === 'drew') ? `O tempo de ${nameOf(m.player)} acabou` : `${nameOf(m.player)} descartou`;
-      case 'snapped': return `${nameOf(m.player)} acertou o descarte rápido`;
+      case 'snapped': return `${nameOf(m.player)} ${m.slots.length === 2 ? 'descartou um par no descarte rápido' : 'acertou o descarte rápido'}`;
+      case 'paired': return `${nameOf(m.player)} descartou um par`;
       case 'missed': return `${nameOf(m.player)} errou${m.extra.length ? ` e comprou ${m.extra.length === 1 ? 'uma carta' : `${m.extra.length} cartas`}` : ''}`;
       case 'called': return `${nameOf(m.player)} chamou Pedrito!`;
       case 'passed': return `${nameOf(m.player)} passou a vez`;
