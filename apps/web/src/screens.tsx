@@ -143,7 +143,7 @@ export function CardValues({ settings }: { settings: Settings }) {
   return (
     <div className="values">
       <ul>{rows.map(([card, name, points]) => <li key={card}><span className="mini"><PaperCard card={card} marks={settings} /></span><span>{name}</span><b>{points}</b></li>)}</ul>
-      {settings.powers > 0 && <><p>Compre uma destas e descarte para usar:</p><ul className="powers">{powers.map(([card, does]) => <li key={card}><span className="mini"><PaperCard card={card} marks={settings} /></span><span>{does}</span></li>)}</ul></>}
+      {settings.powers > 0 && <><p>Descarte uma destas na sua vez para usar:</p><ul className="powers">{powers.map(([card, does]) => <li key={card}><span className="mini"><PaperCard card={card} marks={settings} /></span><span>{does}</span></li>)}</ul></>}
     </div>
   );
 }
