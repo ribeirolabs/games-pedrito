@@ -2,15 +2,15 @@
 const $ = (id) => document.getElementById(id), game = $('game');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FEEL = calm ? { k: 170, d: 26, shake: 0, bits: .2, tilt: 0 } : { k: 330, d: 25, shake: 1, bits: 1, tilt: 1 };
-const NAMES = ['Você', 'Bia', 'Bernardo', 'Vó Lu', 'Rafa', 'Nina'], COLOR = { s: '#14161c', h: '#dd1530', d: '#1767e0', c: '#0b8a3c' };
+const NAMES = ['Você', 'Bia', 'Bernardo', 'Vó Lu', 'Rafa'], COLOR = { s: '#14161c', h: '#dd1530', d: '#1767e0', c: '#0b8a3c' };
 const SUIT = { s: 'espadas', h: 'copas', d: 'ouros', c: 'paus' }, RANKS = 'A23456789TJQK';
 const RN = { A: 'ás', T: '10', J: 'valete', Q: 'dama', K: 'rei', X: 'curinga' };
 /** Lugares fixos da mão, coluna e linha: as 4 primeiras em 2×2 no meio, as extras dos lados. */
 const SPOT = [[1, 0], [2, 0], [1, 1], [2, 1], [3, 0], [3, 1], [0, 0], [0, 1]];
 const rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const points = (c) => (c.r === 'X' ? 0 : c.r === 'K' ? ('hd'.includes(c.s) ? 0 : 13) : RANKS.indexOf(c.r) + 1);
-const cfg = { players: 6 };
-let G = null, run = 0, L = {}, W = 0, H = 0, totals = [31, 24, 58, 12, 47, 40];
+const cfg = { players: 5 };
+let G = null, run = 0, L = {}, W = 0, H = 0, totals = [31, 24, 58, 12, 47];
 
 /* ── verso e feltro, desenhados uma vez ── */
 function paintBack() {
@@ -335,7 +335,7 @@ const MOMENTS = [
 ];
 function sheet() {
   const e = $('sheet'); e.hidden = false; const btn = (d, t, on) => `<button type="button" ${d}${on === undefined ? '' : ` aria-pressed="${on}"`}>${t}</button>`;
-  e.innerHTML = `<div><h2>Ir para um momento</h2><section>${MOMENTS.map(([t], i) => btn(`data-m="${i}"`, t)).join('')}</section><h2>Jogadores</h2><section class="n">${[2, 3, 4, 5, 6].map((n) => btn(`data-n="${n}"`, n, n === cfg.players)).join('')}</section><h2>Som</h2><section>${btn('data-s="sound"', 'Efeitos', audio.sound)}${btn('data-s="music"', 'Música', audio.music)}</section><button type="button" class="b x" data-x>Voltar ao jogo</button></div>`;
+  e.innerHTML = `<div><h2>Ir para um momento</h2><section>${MOMENTS.map(([t], i) => btn(`data-m="${i}"`, t)).join('')}</section><h2>Jogadores</h2><section class="n">${[2, 3, 4, 5].map((n) => btn(`data-n="${n}"`, n, n === cfg.players)).join('')}</section><h2>Som</h2><section>${btn('data-s="sound"', 'Efeitos', audio.sound)}${btn('data-s="music"', 'Música', audio.music)}</section><button type="button" class="b x" data-x>Voltar ao jogo</button></div>`;
 }
 const muted = () => $('mute').classList.toggle('off', !audio.sound && !audio.music);
 $('menu').onclick = sheet;
@@ -361,4 +361,4 @@ function frame(now) {
 const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px)'; document.body.append(probe);
 const resize = () => { SB = probe.offsetHeight; layout(); };
 paintFelt(); paintBack(); document.fonts?.load('italic 900 92px Rubik').then(paintBack);
-G = { phase: 'deal', deck: fresh(), hands: Array.from({ length: 6 }, () => []), disc: [], sel: [], note: [], know: [], turn: -1 }; resize(); new ResizeObserver(resize).observe(game); requestAnimationFrame(frame);
+G = { phase: 'deal', deck: fresh(), hands: Array.from({ length: 5 }, () => []), disc: [], sel: [], note: [], know: [], turn: -1 }; resize(); new ResizeObserver(resize).observe(game); requestAnimationFrame(frame);
