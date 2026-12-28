@@ -30,11 +30,20 @@
 
   const mark = document.createElement('div');
   mark.style.cssText = 'position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px;z-index:2147483647;pointer-events:none;opacity:0;border-radius:50%;box-shadow:0 2px 8px #0009;border:2px solid #fff';
+  const move = () => {
+    for (const a of document.getAnimations()) {
+      if (!css.has(a)) { css.set(a, now); a.pause(); }
+      const t = now - css.get(a), end = a.effect.getComputedTiming().endTime;
+      if (t >= end) a.finish(); else a.currentTime = t;
+    }
+  };
   window.filming = {
     /** The film begins here: second 0 of the sound. */
     begin() { from = now; },
     async step(ms, { x, y, down, seen }) {
       now += ms;
+      // As in a browser: first what is on its way moves on, then the page may send it elsewhere from there.
+      move();
       for (;;) {
         const due = [...timers].filter(([, t]) => t.at <= now).sort((a, b) => a[1].at - b[1].at)[0];
         if (!due) break;
@@ -47,11 +56,7 @@
       for (const f of run) f(now);
       // React draws in its own time. Let it finish.
       for (let i = 0; i < 3; i++) await new Promise((ok) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = ok; port2.postMessage(0); });
-      for (const a of document.getAnimations()) {
-        if (!css.has(a)) { css.set(a, now); a.pause(); }
-        const t = now - css.get(a), end = a.effect.getComputedTiming().endTime;
-        if (t >= end) a.finish(); else a.currentTime = t;
-      }
+      move();
       if (!mark.isConnected) document.documentElement.append(mark);
       mark.style.opacity = seen * (down ? 0.95 : 0.7);
       mark.style.background = down ? '#ffd466cc' : '#ffffff80';
