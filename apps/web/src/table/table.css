@@ -87,6 +87,8 @@
 .plate em:empty { display: none; }
 .plate.on { padding: 3px; background: conic-gradient(var(--gold) calc(var(--p, 1) * 1turn), #57431a 0); box-shadow: 0 0 16px 4px #ffc64ab0, 0 4px 7px #0009; }
 .plate.on > div { background: linear-gradient(155deg, #fff 30%, #e4e9ee); box-shadow: none; color: #14161c; }
+/* The light alone, on its way to the next player. */
+.plate.slider { z-index: 1; transition: none; }
 .plate.on span { font-weight: 800; }
 .plate.on b { background: linear-gradient(#ffe39a, #e5a83a); color: #1b1204; }
 .plate.sum b { color: #fff; }
