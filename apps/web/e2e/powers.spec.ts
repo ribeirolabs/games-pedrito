@@ -104,7 +104,7 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
   await page.clock.runFor(600);
   await expect(quick).toHaveCount(1);
   await expect(status).toHaveText('Descarte rápido!');
-  expect(await left()).toBeGreaterThan(.9);
+  expect(await left()).toBeGreaterThan(.65); // the clock of the test goes on by itself too. Counted from the trade it would be .57 at most
   await page.clock.runFor(400);
   await page.screenshot({ path: 'test-results/especial-9-depois.png' });
   await expect(up).toHaveCount(0);

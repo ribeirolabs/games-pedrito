@@ -37,7 +37,8 @@
 
 /* Cards are 120 × 168. Scene scales them to their size on the table. */
 .table .card, .hole, .table .stack { position: absolute; left: -60px; top: -84px; width: 120px; height: 168px; }
-.table .card { will-change: transform; transform-style: preserve-3d; pointer-events: auto; cursor: default; color: inherit; }
+/* Placed anew in every frame: a transition, such as the one other buttons have, would keep it behind. */
+.table .card { transition: none; will-change: transform; transform-style: preserve-3d; pointer-events: auto; cursor: default; color: inherit; }
 .table .card.pick, .table .stack.pick { cursor: pointer; }
 .card > span { position: absolute; inset: 0; border-radius: 11px; }
 .card .shadow { inset: 2px; background: #000; opacity: .42; filter: blur(5px); transform: translate(0, 5px); }
