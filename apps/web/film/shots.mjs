@@ -77,8 +77,8 @@ export const mistake = { ...call, name: 'mistake', seconds: b(7), ...called(2, 0
 /** Ana goes over 100 when the points are paid, 2.2 s after the verdict. */
 const last = called(2, -1.6);
 export const finish = {
-  name: 'finish', seconds: b(12), lead: last.lead, cues: [...last.cues, [1.9, 1, { type: 'next' }], [2.2, 2, { type: 'next' }], [2.85, 'tap', 'Continuar']],
-  setup: { ...call.setup, hands: [['Ah', '2c', '2d', '3s'], ['9c', '3h', 'Ts', '6d'], ['4c', '8h', '5s', 'Ac']], past: [[12, 0, 15], [0, 21, 9], [14, 18, 0], [0, 26, 11], [8, 0, 22], [10, 19, 0]] }, view: [[0, 78], [1.9, 78], [2.8, 270], [3.4, 215], [b(12), 215, 372]],
+  name: 'finish', seconds: b(12), lead: last.lead, cues: [...last.cues, [1.5, 1, { type: 'next' }], [1.8, 2, { type: 'next' }], [2.35, 'tap', 'Continuar']],
+  setup: { ...call.setup, hands: [['Ah', '2c', '2d', '3s'], ['9c', '3h', 'Ts', '6d'], ['4c', '8h', '5s', 'Ac']], past: [[12, 0, 15], [0, 21, 9], [14, 18, 0], [0, 26, 11], [8, 0, 22], [10, 19, 0]] }, view: [[0, 78], [1.6, 78], [2.25, 262], [2.45, 262], [3, 168], [b(12), 164, 380]],
 };
 /** Only to write down the music of the game. */
 export const music = (seconds) => ({ name: 'music', lead: 0, seconds, silent: true, setup: { names: NAMES, hands: HANDS, pile: ['Td'], starts: 1 }, cues: [], view: [[0, 200]] });

@@ -83,7 +83,8 @@ function Stage() {
     } } });
   });
   if (!game) return null;
-  return <Table view={viewFor(game, 0)} names={setup.names} offset={0} send={(action) => run({ type: 'action', player: 0, action })} alert={problem && <p className="alert" role="alert">{problem}</p>} menu={null} />;
+  return <Table view={viewFor(game, 0)} names={setup.names} offset={0} send={(action) => run({ type: 'action', player: 0, action })} alert={problem && <p className="alert" role="alert">{problem}</p>} menu={null}
+    after={<button type="button" className="gold">Jogar de novo</button>} />;
 }
 
 // The table waits for the letters: the backs of the cards are drawn with them.
