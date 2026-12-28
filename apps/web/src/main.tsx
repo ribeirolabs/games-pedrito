@@ -4,12 +4,15 @@ import { readCode } from '@ribeirolabs/multiplayer';
 import { newRoom, savedName } from '@ribeirolabs/multiplayer/client';
 import { QrCode, useRoom } from '@ribeirolabs/multiplayer/react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@pedrito/rules';
+import { keepOffline } from './offline.ts';
 import { game, type RoomAction, type RoomView } from './room.ts';
 import { CardValues, CODE_LENGTH, CodeCards, CodeInput, Logo, Notice, Page, People, Sheet, Sure, type NoticeIcon } from './screens.tsx';
 import { SettingsForm, summary, useDraft } from './SettingsForm.tsx';
+import { Solo, SoloDoor, type SoloStart } from './Solo.tsx';
 import { S } from './table/sound.ts';
 import { Table } from './Table.tsx';
 import { problemText } from './texts.ts';
+import { useWide } from './useWide.ts';
 import '@fontsource-variable/rubik/index.css';
 import '@fontsource-variable/rubik/wght-italic.css';
 import './styles.css';
@@ -32,6 +35,7 @@ function App() {
     const code = codeInLink(), name = code && savedName(SERVER, code);
     return code && name ? { code, name } : null;
   });
+  const [solo, setSolo] = useState<SoloStart | null>(null);
   const go = (code: string, name: string) => {
     keepName(name);
     history.replaceState(null, '', linkTo(code));
@@ -42,10 +46,11 @@ function App() {
     history.replaceState(null, '', linkTo(code));
     setEntered(null);
   };
-  return entered ? <Room key={entered.code} {...entered} onExit={exit} /> : <Home onEnter={go} />;
+  if (solo) return <Solo start={solo} onExit={() => setSolo(null)} />;
+  return entered ? <Room key={entered.code} {...entered} onExit={exit} /> : <Home onEnter={go} onSolo={setSolo} />;
 }
 
-function Home({ onEnter }: { onEnter: (code: string, name: string) => void }) {
+function Home({ onEnter, onSolo }: { onEnter: (code: string, name: string) => void; onSolo: (start: SoloStart) => void }) {
   const [invited, setInvited] = useState(codeInLink);
   const [name, setName] = useState(lastName);
   const [code, setCode] = useState(invited ?? '');
@@ -101,6 +106,7 @@ function Home({ onEnter }: { onEnter: (code: string, name: string) => void }) {
             </>
           )}
         <p className="problem" role="alert">{problem}</p>
+        {!invited && <SoloDoor onOpen={onSolo} />}
       </form>
     </Page>
   );
@@ -161,17 +167,6 @@ function Room({ code, name, onExit }: { code: string; name: string; onExit: (cod
   );
 }
 
-const WIDE = matchMedia('(min-width: 720px)');
-function useWide(): boolean {
-  const [wide, setWide] = useState(WIDE.matches);
-  useEffect(() => {
-    const look = () => setWide(WIDE.matches);
-    WIDE.addEventListener('change', look);
-    return () => WIDE.removeEventListener('change', look);
-  }, []);
-  return wide;
-}
-
 function Lobby({ code, view, isHost, people, alert, send, leave }: { code: string; view: RoomView; isHost: boolean; people: (free: number) => ReactNode; alert: ReactNode; send: (action: RoomAction) => void; leave: () => void }) {
   const { settings, change, flush } = useDraft(view.settings, (next) => send({ type: 'settings', settings: next }));
   const [open, setOpen] = useState<'rules' | 'values' | null>(null), wide = useWide();
@@ -222,3 +217,4 @@ function Invite({ code }: { code: string }) {
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
+keepOffline();

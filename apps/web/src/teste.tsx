@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createGame, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, step, viewFor, wakeAt, type Game, type GameEvent, type GameView, type Settings } from '@pedrito/rules';
-import { Bots } from './bots.ts';
+import { createGame, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, viewFor, type Game, type GameView, type Settings } from '@pedrito/rules';
 import { Logo, Page } from './screens.tsx';
 import { SettingsForm } from './SettingsForm.tsx';
 import { Table } from './Table.tsx';
-import { problemText } from './texts.ts';
+import { env, useMatch } from './useMatch.ts';
 import '@fontsource-variable/rubik/index.css';
 import '@fontsource-variable/rubik/wght-italic.css';
 import './styles.css';
 
 /**
  * A match on one device, with no server: against the computer, or playing for everyone to try the rules out.
- * Here the page does hold every card. The computer's players are only told what they may see.
  */
 const NAMES = ['Ana', 'Beto', 'Cida', 'Duda', 'Edu'];
 /** One person who plays for all needs more time. */
@@ -20,8 +18,6 @@ const TIMES = { computer: { turn: DEFAULT_SETTINGS.turn, choose: DEFAULT_SETTING
 type Mode = keyof typeof TIMES;
 const MODES: readonly (readonly [Mode, string])[] = [['computer', 'Contra o computador'], ['all', 'Controlo todos']];
 const COUNTS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
-
-const env = () => ({ now: Date.now(), randomInt: (below: number) => Math.floor((crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32) * below) });
 
 function peekAll(view: GameView, game: Game): GameView {
   return { ...view, players: view.players.map((p, i) => ({ ...p, slots: game.players[i]!.slots })) };
@@ -31,32 +27,15 @@ function Trial() {
   const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS, ...TIMES.computer });
   const [mode, setMode] = useState<Mode>('computer');
   const [count, setCount] = useState(3);
-  const [game, setGame] = useState<Game | null>(null);
+  const { game, problem, run, begin, end } = useMatch();
   const [seat, setSeat] = useState(0);
   const [follow, setFollow] = useState(true);
   const [peek, setPeek] = useState(false);
-  const [problem, setProblem] = useState('');
 
-  /** The match as it stands. React may skip a step when two come at once, and the computer must see each one. */
-  const current = useRef<Game | null>(null), bots = useRef<Bots | null>(null);
-  const put = (next: Game | null) => {
-    current.current = next;
-    setGame(next);
-    if (next) bots.current?.see((player) => viewFor(next, player));
-    else { bots.current?.stop(); bots.current = null; }
-  };
-  const run = (event: GameEvent, byComputer = false) => {
-    if (!current.current) return;
-    const out = step(current.current, event, env());
-    if (!byComputer) setProblem(out.error ? problemText(out.error) : '');
-    if (out.tell) put(out.game);
-  };
   const start = () => {
     followed.current = null;
     setSeat(0);
-    setProblem('');
-    if (mode === 'computer') bots.current = new Bots(Array.from({ length: count - 1 }, (_, i) => i + 1), (player, action) => run({ type: 'action', player, action }, true));
-    put(createGame(count, settings, env()));
+    begin(createGame(count, settings, env()), mode === 'computer' ? Array.from({ length: count - 1 }, (_, i) => i + 1) : []);
   };
   const choose = (next: Mode) => {
     // Times they set themselves stay.
@@ -65,13 +44,6 @@ function Trial() {
     setSettings(now);
     setMode(next);
   };
-  useEffect(() => () => bots.current?.stop(), []);
-  useEffect(() => {
-    const at = game && wakeAt(game);
-    if (at === null) return;
-    const timer = setTimeout(() => run({ type: 'wake' }, true), Math.max(0, at - Date.now()) + 5);
-    return () => clearTimeout(timer);
-  }, [game]);
   const turn = game?.phase === 'turn' ? game.turn : null;
   const followed = useRef<number | null>(null);
   useEffect(() => {
@@ -113,10 +85,10 @@ function Trial() {
             <p>Rodada {game.round}, até {game.settings.pointLimit} pontos</p>
             {mode === 'all' && <label><input id="follow" type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Seguir quem joga</label>}
             <label><input id="peek" type="checkbox" checked={peek} onChange={(e) => setPeek(e.target.checked)} /> Espiar todas as cartas</label>
-            <button type="button" onClick={() => put(null)}>Encerrar partida</button>
+            <button type="button" onClick={end}>Encerrar partida</button>
           </>
         )}
-        after={<button type="button" className="gold" onClick={() => put(null)}>Nova partida</button>} />
+        after={<button type="button" className="gold" onClick={end}>Nova partida</button>} />
       {mode === 'all' && <nav aria-label="Quem você controla">
         {game.players.map((p, i) => <button key={i} type="button" aria-pressed={i === seat} onClick={() => { followed.current = turn; setSeat(i); }}>{NAMES[i]}{(game.phase === 'reveal' || game.phase === 'choose') && p.ready ? ' ✓' : ''}</button>)}
       </nav>}
