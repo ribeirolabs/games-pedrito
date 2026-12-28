@@ -115,10 +115,12 @@ test('out of sight the match stands still', async ({ page }) => {
   await see('hidden');
   const before = await table();
   await page.clock.runFor(45_000);
+  expect(await table()).toEqual(before);
   await see('visible');
+  expect(await table()).toEqual(before);
+  // The whole time to decide again. The other one may discard a pair meanwhile.
   await page.clock.runFor(15_000);
   await expect(status(page)).toHaveText('Sua vez!');
-  expect(await table()).toEqual(before);
   // Back in sight, the clock runs again.
   await page.clock.runFor(20_000);
   await expect(status(page)).not.toHaveText('Sua vez!');
