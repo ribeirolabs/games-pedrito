@@ -31,9 +31,13 @@ let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return see
 const rays = (cx: number, cy: number, n: number, a: string, b = 1500) => paint((x) => { x.translate(cx, cy); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, d = Math.PI / n * (.35 + rnd() * .4), g = x.createRadialGradient(0, 0, 40, 0, 0, b * .55); g.addColorStop(0, a); g.addColorStop(1, '#0000'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(t - d) * b, Math.sin(t - d) * b); x.lineTo(Math.cos(t + d) * b, Math.sin(t + d) * b); x.fill(); } });
 const sparks = (cx: number, cy: number, n: number, r0: number, r1: number) => paint((x) => { x.translate(cx, cy); x.lineCap = 'round'; for (let i = 0; i < n; i++) { const t = rnd() * 7, r = r0 + rnd() * (r1 - r0), l = 8 + rnd() * 34; x.strokeStyle = ['#ffd466', '#fff3c9', '#ff9d2e', '#fff'][i % 4]!; x.shadowColor = '#ff9d2e'; x.shadowBlur = 12; x.lineWidth = 2 + rnd() * 4; x.beginPath(); x.moveTo(Math.cos(t) * r, Math.sin(t) * r * .8); x.lineTo(Math.cos(t) * (r + l), Math.sin(t) * (r + l) * .8); x.stroke(); } });
 
+/** The red of the backs, between two lines of gold, from side to side behind the name. */
+const band = (y: number, h: number, tilt: number) => el('band', `top:${y - h / 2}px;height:${h}px;transform:rotate(${tilt}deg)`);
+
 const SCENES: Record<string, () => void> = {
   a() {
     felt('radial-gradient(60% 90% at 28% 50%,#7dffd155,#0000 75%),radial-gradient(90% 110% at 45% 50%,#0000 45%,#00100dcc)');
+    band(330, 300, -6);
     const w = world();
     el('phone', 'left:640px;top:-175px;transform:rotateZ(8deg) rotateY(-20deg) rotateX(10deg) scale(1.0)', '<img src="./mesa.jpg">', w);
     card(w, 'Qs', { x: 655, y: 470, z: 260, s: .95, r: -20, ry: 22, rx: 8, lift: 30 });
