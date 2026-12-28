@@ -65,8 +65,9 @@ test('four devices play a whole match, all going for every quick discard', async
     if (v.turn!.power) {
       const target = (v.turn!.player + 1) % players.length, own = now.known.findIndex((c) => c !== null), theirs = players[target]!.known.findIndex((c) => c !== null);
       const other = now.page.getByRole('button', { name: `${players[target]!.name}, carta ${theirs + 1}:` });
-      // It hung here once, with the card not to be tapped: say what the table was like if it ever does again.
-      if (v.turn!.power !== '8') await now.card(own).click({ timeout: 12_000 }).catch((e) => { throw new Error(`${now.name}, card ${own + 1}: ${JSON.stringify([v.turn, now.view!.turn, now.view!.moves])}`, { cause: e }); });
+      // Until their own page has it too, `Sua carta 1` may still be the card that is on its way out.
+      await expect(now.button('Não quero')).toBeVisible();
+      if (v.turn!.power !== '8') await now.card(own).click();
       if (v.turn!.power !== '7') await other.click();
       await expect.poll(() => host.view!.turn?.id !== turn).toBe(true);
       if (v.turn!.power === '9') [now.known[own], players[target]!.known[theirs]] = [players[target]!.known[theirs]!, now.known[own]!];

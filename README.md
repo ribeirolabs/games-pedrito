@@ -2,7 +2,7 @@
 
 Jogo de cartas de memória, da família do Cabo/Cambio, para 2 a 5 pessoas pelo navegador. Para celular e tablet; no computador, a versão de tablet em landscape.
 
-Pronto até aqui: as regras, as salas e a mesa, com animações e som. A tela inicial e a sala de espera ainda têm visual provisório.
+Pronto: as regras, as salas, a mesa com animações e som, e as telas de início, sala e avisos.
 
 | Onde | O quê |
 |---|---|
