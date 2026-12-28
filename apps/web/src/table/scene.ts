@@ -32,7 +32,7 @@ const EYE = '<svg viewBox="0 0 48 48" role="img" aria-label="vendo uma carta"><p
 
 const HTML = `
   <div class="world">
-    <div class="felt"><b>Pedrito<small></small></b><i></i></div>
+    <div class="felt"><div class="beat"><span></span></div><b>Pedrito<small></small></b><i></i></div>
     <button type="button" class="stack"><i></i><i></i><i></i><i></i><span class="back"></span><b></b></button>
     <div class="dark"></div><div class="ring"></div>
     <div class="holes"></div><div class="cards"></div><div class="plates"></div>
@@ -229,8 +229,7 @@ export class Scene {
         for (const b of [a, theirs[m.other]]) if (b) this.unwatch(b);
         hand[m.slot] = theirs[m.other] ?? null;
         theirs[m.other] = a;
-        S.swap();
-        this.later(500, () => { S.land(); if (m.player === v.you || m.target === v.you) this.shake(3); });
+        this.trade(a, hand[m.slot]!, m.player === v.you ? 'mine' : m.target === v.you ? 'taken' : 'theirs');
         return;
       }
       case 'revealed': {
@@ -241,6 +240,25 @@ export class Scene {
       case 'reshuffled': this.later(200, () => S.deal(3)); return;
       default:
     }
+  }
+
+  /** `out` leaves whoever used the 9, `back` goes to them. Slow enough to follow, and slower when a card of yours is taken. */
+  private trade(out: Body | null, back: Body | null, whose: 'mine' | 'taken' | 'theirs'): void {
+    const taken = whose === 'taken', time = calm ? 600 : taken ? 1_150 : 900;
+    for (const b of [out, back]) {
+      if (!b) continue;
+      const look = taken && b === back ? 'taken' : 'traded';
+      b.el.classList.remove('taken', 'traded');
+      b.el.classList.add(look);
+      b.fly(this.last, time, calm ? 0 : .2, () => {
+        S.land();
+        b.kick(.16);
+        if (whose !== 'theirs') { this.fx.ring(b.x, b.y, '#ffffff', 26); this.shake(4); }
+        this.later(350, () => b.el.classList.remove(look));
+      });
+    }
+    if (taken && back) { S.taken(); this.pop('Trocaram sua carta!', this.l.me.x, this.l.me.y + this.l.me.w * .75, 'red'); }
+    this.later(time * .3, S.swap);
   }
 
   /** Makes the table hold exactly what the view says: nothing more, nothing less, and no face it should not show. */
@@ -592,6 +610,8 @@ export class Scene {
     stack.setAttribute('aria-disabled', String(!open));
     stack.setAttribute('aria-label', `Monte: ${v.pile} cartas`);
     stack.lastElementChild!.textContent = String(v.pile);
+    // On the felt, which is 24 px bigger than the table on every side.
+    this.at.felt.querySelector<HTMLElement>('.beat')!.style.translate = `${l.discard.x + 24}px ${l.discard.y + 24}px`;
     ring.style.transform = `translate(${l.discard.x}px,${l.discard.y}px) scale(${l.discard.w / 120 * 1.08})`;
     this.at.holes.replaceChildren(...holes.map((h) => {
       const e = document.createElement('div');

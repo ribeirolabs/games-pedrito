@@ -24,6 +24,17 @@
 .table .dark { z-index: 4; opacity: 0; transition: opacity .5s; background: radial-gradient(90% 60% at 50% 45%, #0000 30%, #000b); }
 .table.dim .dark { opacity: 1; }
 
+/* The quick discard: a circle comes out of the discard, beats while it is open and goes back in. As big as the ring round someone's right one. */
+.beat { --r: 120px; position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); scale: 0; transition: scale .26s cubic-bezier(.6, 0, .9, .4); }
+.table.big .beat { --r: 165px; }
+.beat span { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, #ff5a63, #e01f38 45%, #b90f29 calc(100% - 9px), #ff7a80 calc(100% - 8px)); box-shadow: 0 0 34px 6px #ff2b4080; }
+.table.snapping .beat { scale: 1; transition: scale .42s cubic-bezier(.2, 1.5, .4, 1) .12s; }
+.table.snapping .beat span { animation: beat .75s ease-in-out .5s infinite; }
+@keyframes beat { 45% { transform: scale(.92); opacity: .82; } }
+/* With an empty top, the name is there. In the others it is behind the discard, and the circle would cut it. */
+.felt b { transition: opacity .2s; }
+.table.snapping .felt b:not(.open) { opacity: 0; }
+
 /* Cards are 120 × 168. Scene scales them to their size on the table. */
 .table .card, .hole, .table .stack { position: absolute; left: -60px; top: -84px; width: 120px; height: 168px; }
 .table .card { will-change: transform; transform-style: preserve-3d; pointer-events: auto; cursor: default; color: inherit; }
@@ -45,6 +56,9 @@
 .card.pick .glow { opacity: .75; }
 .card.chosen .glow { opacity: 1; box-shadow: 0 0 0 7px #fff, 0 0 30px 10px #7fe9ff; }
 .card.wrong .glow { opacity: 1; box-shadow: 0 0 0 7px var(--red), 0 0 34px 12px #ff2b40; }
+/* On their way in a trade: gold, and red the one that is taken from you. */
+.card.traded .glow { opacity: 1; box-shadow: 0 0 0 5px var(--gold), 0 0 34px 12px #ffc23fc0; }
+.card.taken .glow { opacity: 1; box-shadow: 0 0 0 7px var(--red), 0 0 36px 14px #ff2b40d0; }
 .table .card:focus-visible, .table .stack:focus-visible { outline: 6px solid #fff; outline-offset: 4px; border-radius: 13px; }
 .hole { border: 2px solid #ffffff1c; border-radius: 13px; background: #00251f66; box-shadow: inset 0 4px 10px #0009, 0 1px 0 #ffffff24; }
 
@@ -61,6 +75,7 @@
 .stack.empty i, .stack.empty .back { opacity: .15; }
 .ring { position: absolute; left: -80px; top: -104px; z-index: 4; width: 160px; height: 208px; padding: 9px; border-radius: 26px; opacity: 0; pointer-events: none; background: conic-gradient(var(--red) calc(var(--p, 1) * 1turn), #0006 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .table.open .ring { opacity: 1; }
+.table.snapping .ring { background: conic-gradient(#fff calc(var(--p, 1) * 1turn), #0006 0); }
 
 /* The same paper as the faces of the cards, with the points in gold. Round it, the time left. */
 /* Pressed into the felt, a darker green, so that the cards stand out and not the names. Only whose turn it is turns white. */
@@ -90,7 +105,7 @@
 .prompt .status { font-size: 19px; font-style: italic; font-weight: 900; line-height: 1.05; }
 .prompt .hint { font-size: 13px; }
 .table.mine .status, .table[data-phase=finished] .status { color: var(--gold); }
-.table.snapping .status { margin-top: -3px; padding: 2px 13px 3px; border-radius: 99px; background: var(--red); box-shadow: 0 3px 8px #0008; text-shadow: none; }
+.table.snapping .status { margin-top: -3px; padding: 2px 13px 3px; border-radius: 99px; background: #fff; box-shadow: 0 3px 8px #0008; color: #b3122c; text-shadow: none; }
 
 /* The menu is the first button of the row, always there. The others share the rest. */
 .table .actions { position: absolute; z-index: 32; left: 66px; right: 10px; display: flex; justify-content: center; gap: 8px; }
