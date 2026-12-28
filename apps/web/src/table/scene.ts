@@ -1,6 +1,6 @@
 import { AWAY_SECONDS, type Action, type GameView, type Move, type Power } from '@pedrito/rules';
 import { movesText } from '../texts.ts';
-import { cardName, drawBack, drawFelt, powerIcon } from './art.ts';
+import { cardName, drawBack, drawFelt, powerIcon, CROWN } from './art.ts';
 import { Body, calm, clamp, Effects, type Place } from './feel.ts';
 import { gridFor, layoutFor, spotIn, type Layout } from './layout.ts';
 import { S } from './sound.ts';
@@ -150,7 +150,7 @@ export class Scene {
         this.match();
         if (before.phase === 'choose' && v.phase === 'memorize') this.openSeen();
         if (isNew && v.moves.length && v.moves.at(-1)!.type !== 'revealed') this.say(movesText(v.moves, this.name, v.you));
-        if (v.phase === 'finished' && before.phase !== 'finished') { S.win(); this.fx.confetti(); }
+        if (v.phase === 'finished' && before.phase !== 'finished') { S.win(); this.crowned(); }
         if (!wasMine && this.free()) S.turn();
       }
     }
@@ -417,6 +417,59 @@ export class Scene {
     this.arrange();
   }
 
+  // ---- The end of the match
+
+  /** The cards go, and whoever won has the table: the name, with a crown, and the others below. */
+  private ending: HTMLElement | null = null;
+  private finale(): void {
+    const v = this.p.view, won = v.winners ?? [];
+    if (v.phase !== 'finished' || !won.length) { this.ending?.remove(); this.ending = null; return; }
+    let i = 0;
+    for (const b of this.bodies) {
+      if (!this.ending) b.hold = this.last + i++ * 22;
+      b.to = { x: b.to?.x ?? b.x, y: this.l.height + 260, w: b.to?.w ?? b.w, rot: b.tilt * 9, up: b.shown && !b.held, z: 10, slow: true };
+      this.mark(b, '', false, false);
+    }
+    this.at.holes.replaceChildren();
+    if (this.ending) return;
+    const el = this.ending = document.createElement('div'), rest = this.order().filter((p) => !won.includes(p)).sort((a, b) => v.players[a]!.total - v.players[b]!.total), points = (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+    el.className = 'finale';
+    el.innerHTML = `<div class="rays"></div><div class="winner"><div class="crown">${CROWN}</div><h2></h2><h3>${won.length > 1 ? 'empataram!' : 'venceu!'}</h3></div><p>${points(v.players[won[0]!]!.total)}<small>Ganha quem tem menos</small></p><ol></ol>`;
+    const name = el.querySelector('h2')!;
+    name.textContent = won.map(this.name).join(' e ');
+    el.lastElementChild!.append(...rest.map((p, k) => {
+      const li = document.createElement('li'), [place, who, total] = ['b', 'span', 'em'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement];
+      place.textContent = `${won.length + 1 + rest.findIndex((q) => v.players[q]!.total === v.players[p]!.total)}º`;
+      who.textContent = this.name(p);
+      total.textContent = String(v.players[p]!.total);
+      li.style.setProperty('--n', String(k));
+      li.classList.toggle('me', p === v.you);
+      li.append(place, who, total);
+      return li;
+    }));
+    this.root.append(el);
+    // A long name gets smaller letters.
+    const size = parseFloat(getComputedStyle(name).fontSize), room = this.l.width - 36;
+    if (name.scrollWidth > room) { name.style.fontSize = `${Math.max(26, size * room / name.scrollWidth)}px`; el.classList.add('long'); }
+  }
+  /** When the crown lands. */
+  private crowned(): void {
+    this.fx.confetti();
+    const land = (): void => {
+      // By the crown's own clock: a busy phone may start it late. It touches the name 40% in.
+      const crown = this.ending?.querySelector('.crown'), name = this.ending?.querySelector('h2');
+      if (!crown || !name) return;
+      const left = 960 - Number(crown.getAnimations()[0]?.currentTime ?? 960);
+      if (left > 8) { this.later(left, land); return; }
+      const box = name.getBoundingClientRect(), at = this.root.getBoundingClientRect();
+      S.land(); this.shake(9);
+      this.fx.sparks(box.x + box.width / 2 - at.x, box.y - at.y + 8, 60, undefined, 560);
+    };
+    // After the update that makes it.
+    this.later(0, land);
+    for (const ms of [1_500, 3_000]) this.later(ms, () => { if (this.ending) this.fx.confetti(); });
+  }
+
   // ---- What the player may do now
 
   private now(): number { return Date.now() + this.p.offset; }
@@ -630,6 +683,7 @@ export class Scene {
     }));
     this.root.dataset.phase = v.phase;
     this.at.felt.querySelector('small')!.textContent = `Rodada ${v.round}`;
+    this.finale();
     this.root.classList.toggle('peeking', !!this.peeked);
     this.phase = this.standing();
     this.drawPlates(players, others, focus);

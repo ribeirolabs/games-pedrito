@@ -12,6 +12,9 @@ export const cardName = (card: Card): string => `${RANK[rankOf(card)] ?? rankOf(
 const use = (id: string, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#card-${id}"/></svg>`;
 export const powerIcon = (power: string): string => use(`i${power}`);
 
+/** For whoever wins the match. */
+export const CROWN = `<svg viewBox="0 0 120 92" aria-hidden="true"><defs><linearGradient id="crown-gold" x2="0" y2="1"><stop offset=".1" stop-color="#fff3c0"/><stop offset=".5" stop-color="#ffc93f"/><stop offset=".55" stop-color="#f29a1f"/><stop offset="1" stop-color="#ffd466"/></linearGradient></defs><path d="M14 84 5 31a4 4 0 0 1 6.500-3.600L33 44 56 9a5 5 0 0 1 8 0l23 35 21.500-16.600A4 4 0 0 1 115 31l-9 53a5 5 0 0 1-5 4H19a5 5 0 0 1-5-4z" fill="#8f1020" transform="translate(0 4)"/><path d="M14 80 5 27a4 4 0 0 1 6.500-3.600L33 40 56 5a5 5 0 0 1 8 0l23 35 21.500-16.600A4 4 0 0 1 115 27l-9 53a5 5 0 0 1-5 4H19a5 5 0 0 1-5-4z" fill="url(#crown-gold)"/><path d="M13 66h94l-2 11H15z" fill="#b5651060"/><circle cx="60" cy="50" r="8.500" fill="#e01f38" stroke="#fff3c0" stroke-width="2.500"/><circle cx="33" cy="56" r="5" fill="#0b8a74" stroke="#fff3c0" stroke-width="2"/><circle cx="87" cy="56" r="5" fill="#0b8a74" stroke="#fff3c0" stroke-width="2"/></svg>`;
+
 /** The rules that a card shows: what it does, or that it is worth 0. */
 export type Marks = Pick<Settings, 'powers' | 'queen'>;
 
