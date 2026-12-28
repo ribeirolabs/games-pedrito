@@ -3,6 +3,8 @@ import { matches, pointsOf, type Action, type Card, type GameView } from '@pedri
 /** A number from 0 up to, not including, 1. */
 type Random = () => number;
 interface Spot { player: number; slot: number }
+/** For each of the computer's players, the cards they know and where. */
+export type Memory = readonly (readonly (readonly [place: string, card: Card])[])[];
 
 /** What a card is worth on average, for one they don't know. */
 const UNKNOWN = 6;
@@ -46,6 +48,14 @@ export class Bot {
     }
     view.players.forEach((p, player) => p.slots.forEach((card, slot) => { if (card !== 'down') this.note(player, slot, card); }));
     if (view.phase === 'turn' && before && before.turn?.id !== view.turn?.id) this.forget();
+  }
+
+  get memory(): Memory[number] { return [...this.knows]; }
+  /** Instead of `see`, for a match that was kept: they already know what this view tells. */
+  recall(view: GameView, memory: Memory[number]): void {
+    this.last = view;
+    this.knows.clear();
+    for (const [place, card] of memory) this.knows.set(place, card);
   }
 
   private card(player: number, slot: number): Card | null { return this.knows.get(at(player, slot)) ?? null; }
@@ -153,6 +163,13 @@ export class Bots {
   /** After every step of the game, with what each place may see. */
   see(viewOf: (player: number) => GameView): void {
     for (const bot of this.bots) { const view = viewOf(bot.seat); this.views.set(bot.seat, view); bot.see(view); }
+    for (const bot of this.bots) this.plan(bot);
+  }
+  /** To be kept with the game. */
+  get memory(): Memory { return this.bots.map((bot) => bot.memory); }
+  /** Goes on with a kept game, the first time in the place of `see`. */
+  recall(viewOf: (player: number) => GameView, memory: Memory): void {
+    this.bots.forEach((bot, i) => { const view = viewOf(bot.seat); this.views.set(bot.seat, view); bot.recall(view, memory[i] ?? []); });
     for (const bot of this.bots) this.plan(bot);
   }
   stop(): void { this.timers.forEach(clearTimeout); }

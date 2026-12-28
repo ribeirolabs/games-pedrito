@@ -1,0 +1,2 @@
+.solo-door { display: grid; gap: 4px; }
+.solo .counts { grid-template-columns: repeat(4, 1fr); }
