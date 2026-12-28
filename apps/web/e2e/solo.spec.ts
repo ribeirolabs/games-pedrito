@@ -31,7 +31,9 @@ async function drawAndDiscard(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Monte' }).click();
   await page.clock.runFor(700);
   await button(page, 'Descartar esta').click();
-  const no = button(page, 'Não quero');
+  // A 7, 8 or 9 first tells what it does, and only then asks.
+  await page.clock.runFor(1_500);
+  const no = page.getByRole('button', { name: /^Não quero/ });
   if (await no.count()) await no.click();
 }
 /** Cards of others that lie face down, and still say in the page which they are. */
@@ -64,8 +66,8 @@ test('from the first screen: a match with no name, no room and no server, that g
     turns++;
   }
   expect(turns).toBeGreaterThan(0);
-  await page.clock.runFor(700);
-  expect(await misfits(page)).toEqual([]);
+  // The others never stop playing, so a card may be on its way: it fits once it has arrived.
+  await expect.poll(async () => { await page.clock.runFor(500); return misfits(page); }, { timeout: 10_000 }).toEqual([]);
   await button(page, 'Menu').click();
   await expect(page.getByRole('dialog')).toContainText('até 50 pontos');
   await page.clock.runFor(500);
