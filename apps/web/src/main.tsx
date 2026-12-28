@@ -4,6 +4,7 @@ import { readCode } from '@ribeirolabs/multiplayer';
 import { newRoom, savedName } from '@ribeirolabs/multiplayer/client';
 import { QrCode, useRoom } from '@ribeirolabs/multiplayer/react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@pedrito/rules';
+import { stayAwake } from './awake.ts';
 import { keepOffline } from './offline.ts';
 import { game, type RoomAction, type RoomView } from './room.ts';
 import { CardValues, CODE_LENGTH, CodeCards, CodeInput, Logo, Notice, Page, People, Sheet, Sure, type NoticeIcon } from './screens.tsx';
@@ -125,6 +126,8 @@ const CLOSED: Record<string, { icon: NoticeIcon; way?: 'retry' | 'rename' | 'rel
 };
 
 function Room({ code, name, onExit }: { code: string; name: string; onExit: (code?: string | null) => void }) {
+  // In the lobby too: a locked phone loses its connection to the room.
+  useEffect(stayAwake, []);
   const { link, room, view, problem, clockOffset, send, remove, leave, retry } = useRoom<RoomView, RoomAction>({ server: SERVER, code, name, gameVersion: game.version });
   const reason = problem && (typeof problem === 'string' ? problem : problem.refused), why = reason && problemText(reason);
 

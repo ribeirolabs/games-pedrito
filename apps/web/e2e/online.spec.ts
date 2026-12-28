@@ -5,7 +5,7 @@ test('four devices play a whole match, all going for every quick discard', async
   test.setTimeout(200_000);
   const players = await room(browser, ['Ana', 'Beto', 'Cida', 'Duda']), [host] = players as [Player];
   await host.set('Tempo para decorar', '3s');
-  await host.set('Espera do descarte rápido', '1s');
+  await host.set('Espera do descarte rápido', '2s');
   await host.set('Limite de pontos', '40 pts');
   await expect(players[1]!.page.locator('.rules')).toContainText('até 40 pontos');
   await expect(players[1]!.button('Começar')).toHaveCount(0);
@@ -44,7 +44,7 @@ test('four devices play a whole match, all going for every quick discard', async
       });
       if (able.length) {
         const gaps = () => host.view!.players.map((x) => x.slots.filter((c) => c === null).length);
-        await host.page.waitForTimeout(450); // whoever just played is guarded against a double tap
+        await host.page.waitForTimeout(800); // whoever just played is guarded against a double tap, from when their own page shows it
         const before = gaps(), sizes = v.players.map((x) => x.slots.length);
         // Like a finger, which does not wait for the card to come to rest. `click` does, and may give up.
         await Promise.all(able.map(({ p, slot }) => p.card(slot).dispatchEvent('pointerdown')));

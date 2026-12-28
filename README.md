@@ -10,6 +10,7 @@ Pronto: as regras, as salas, a mesa com animações e som, e as telas de início
 | [`apps/web/src/room.ts`](apps/web/src/room.ts) | Liga as regras à lib [`@ribeirolabs/multiplayer`](https://github.com/ribeirolabs/multiplayer), que cuida de salas, códigos, reconexão e relógio |
 | [`apps/web/src`](apps/web/src) | As telas. `main.tsx` é o jogo online; `teste.tsx` é a tela de teste, sem servidor: contra o computador (`bots.ts`) ou jogando por todos |
 | [`Solo.tsx`](apps/web/src/Solo.tsx) | A partida contra o computador, no próprio aparelho. `useMatch.ts` faz a partida andar sem servidor, também na tela de teste; `kept.ts` guarda a partida e a última escolha no aparelho |
+| [`awake.ts`](apps/web/src/awake.ts) | Não deixa a tela do celular apagar na sala e durante a partida |
 | [`sw.js`](apps/web/sw.js) | Faz o jogo abrir sem internet depois da primeira visita. O build (`vite.config.ts`) põe nele a página e a lista de arquivos |
 | [`apps/web/src/table`](apps/web/src/table) | A mesa: `scene.ts` leva as cartas ao lugar conforme o que o servidor conta, `layout.ts` mede a tela, `feel.ts` tem as molas e os efeitos, `sound.ts` gera os sons e a música, sem arquivos |
 | [`design/mesa`](design/mesa) | O protótipo da mesa, jogável contra o computador. Os desenhos das cartas especiais seguem [`ICONS.md`](ICONS.md) |

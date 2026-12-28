@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createGame, viewFor, type Settings } from '@pedrito/rules';
+import { stayAwake } from './awake.ts';
 import { CardValues, Logo, Page, Sheet, Sure } from './screens.tsx';
 import { SettingsForm, summary } from './SettingsForm.tsx';
 import { dropMatch, keepChoice, keepMatch, keptMatch, lastChoice, MAX_OPPONENTS, pickUp, type Choice, type Kept } from './kept.ts';
@@ -41,6 +42,8 @@ export function Solo({ start, onExit }: { start: SoloStart; onExit: () => void }
     const kept = start === 'kept' ? keptMatch() : null;
     if (kept) goOn(kept);
   }, []);
+  const playing = game !== null;
+  useEffect(() => (playing ? stayAwake() : undefined), [playing]);
   useEffect(() => { const now = standing(); if (now) keepMatch(now); }, [game]);
   // Out of sight the match stands still, and a phone may close the page without another word.
   useEffect(() => {
