@@ -68,7 +68,7 @@ await pipe(['-f', 'image2pipe', '-c:v', 'mjpeg', ...rate, '-i', '-', '-vf', 'for
 });
 let key = '', png;
 await pipe(['-f', 'concat', '-safe', '0', '-i', `${dir}/${which}.txt`, '-f', 'image2pipe', '-c:v', 'png', ...rate, '-i', '-', '-i', `${dir}/card.mp4`, '-f', 's16le', '-ar', String(RATE), '-ac', '1', '-i', `${dir}/${which}.pcm`,
-  '-filter_complex', `[0]pad=${WIDTH}:${HEIGHT}:0:${TOP}[g];[g][1]overlay=0:0,format=yuv420p,setsar=1[f];[2]format=yuv420p,setsar=1[c];[f][c]concat=n=2[v]`, '-map', '[v]', '-map', '3:a', '-c:v', 'libx264', '-preset', draft ? 'veryfast' : 'medium', '-crf', draft ? '24' : '17', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-r', String(fps),
+  '-filter_complex', `[0]pad=${WIDTH}:${HEIGHT}:0:${TOP}[g];[g][1]overlay=0:0,format=yuv420p,setsar=1[f];[2]format=yuv420p,setsar=1[c];[f][c]concat=n=2[v]`, '-map', '[v]', '-map', '3:a', '-c:v', 'libx264', '-preset', draft ? 'veryfast' : 'medium', '-crf', draft ? '24' : '19', '-maxrate', '10M', '-bufsize', '20M', '-profile:v', 'high', '-r', String(fps),
   '-af', `volume=${gain.toFixed(1)}dB,alimiter=limit=0.84:attack=2:release=60:level=disabled`, '-ar', String(RATE), '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-movflags', '+faststart', file], Math.round(total * fps), async (i) => {
   const t = i / fps, w = it.words.findLast((x) => x.at <= t + 0.001) ?? { at: 0, text: '' }, lit = w.said ? w.said.findLastIndex((from) => from <= t) : -1, now = JSON.stringify([w.text, w.at, Math.min(t - w.at, 0.15), lit]);
   if (now !== key) { key = now; await page.evaluate(([text, since, lit]) => window.paint(text, since, lit), [w.text, t - w.at, lit]); png = await page.screenshot({ omitBackground: true, type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: BAND } }); }
