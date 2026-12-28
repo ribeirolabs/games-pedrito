@@ -180,7 +180,8 @@ export class Bots {
     if (v.phase === 'choose') this.once(bot, `look ${v.round}`, 1_500, 4_000, () => bot.look());
     if (v.phase === 'reveal') this.once(bot, `next ${v.round}`, 600, 1_500, () => ({ type: 'next', round: v.round }));
     if (v.phase !== 'turn' || !turn) return;
-    if (v.snapOpen && discard) this.once(bot, `quick ${discard.id}`, 1_000, 2_800, () => (this.views.get(bot.seat)!.discard?.id === discard.id ? bot.quick() : null));
+    const early = Math.max(0, (v.snapFrom ?? 0) - Date.now());
+    if (v.snapOpen && discard) this.once(bot, `quick ${discard.id}`, early + 1_000, early + 2_800, () => (this.views.get(bot.seat)!.discard?.id === discard.id ? bot.quick() : null));
     this.once(bot, `pair ${turn.id}`, 1_500, 5_000, () => bot.pair());
     if (turn.player === bot.seat && !turn.looking) this.turn(bot);
   }

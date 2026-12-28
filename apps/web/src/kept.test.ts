@@ -47,7 +47,7 @@ test('time away does not count, and what the person has to decide gets its whole
   const HOUR = 3_600_000, game = begun(), start = game.window!.until - DEFAULT_SETTINGS.snap * 1000, at = start + 1_000;
   const theirs = pickUp({ game: { ...game, current: 1 }, memory: [], at }, at + HOUR);
   expect(theirs.deadline).toBe(game.deadline! + HOUR);
-  expect(theirs.window!.until).toBe(game.window!.until + HOUR);
+  expect(theirs.window).toMatchObject({ from: game.window!.from + HOUR, until: game.window!.until + HOUR });
   expect(theirs.moves).toEqual([]);
   const late = game.deadline! - 1_000, mine = pickUp({ game: { ...game, current: 0 }, memory: [], at: late }, late + HOUR);
   expect(mine.deadline).toBe(late + HOUR + DEFAULT_SETTINGS.turn * 1000);

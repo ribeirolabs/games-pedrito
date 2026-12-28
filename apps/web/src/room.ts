@@ -33,7 +33,7 @@ const rulesEnv = ({ now, random }: Env): RulesEnv => ({ now, randomInt: (below) 
 /** Joins the rules to a room. No rule of the game belongs here. */
 export const game: Game<RoomState, RoomAction, RoomView> = {
   /** Raise it when the state, the actions or the view change, also in the rules. */
-  version: 11,
+  version: 12,
   maxSeats: MAX_PLAYERS,
 
   create: () => ({ settings: DEFAULT_SETTINGS, people: [], match: null }),

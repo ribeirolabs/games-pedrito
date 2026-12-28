@@ -488,12 +488,40 @@ describe('a discarded 7, 8 or 9', () => {
     expect(h.view(0).players[1]!.slots[0]).toBe('down');
   });
 
+  test('the quick discard on a 9 begins once the two cards have changed places, with all its time', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '9d 9c 6c Qh', '9s 8d Tc Jc'], top: 'Qs', next: '9h' }, { powers: 1 }).pass(3);
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'discard' });
+    h.say(0, { type: 'trade', slot: 0, target: 2, other: 1 });
+    const from = h.now + 1200;
+    expect(h.view(1)).toMatchObject({ snapOpen: true, snapFrom: from, turn: { player: 1, from: from + 3000 }, deadline: from + 3000 + 30_000 });
+    h.pass(1.1);
+    expect(h.say(1, { type: 'snap', slots: [2] })).toBe('late'); // wrong, but too early to cost anything
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('late');
+    expect(h.say(1, { type: 'draw' })).toBe('wait');
+    h.pass(.1);
+    expect(h.say(1, { type: 'snap', slots: [0] })).toBe('done');
+    h.pass(2.9);
+    expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
+    expect(h.say(1, { type: 'draw' })).toBe('wait');
+    h.pass(.1);
+    expect(h.say(1, { type: 'draw' })).toBe('done');
+  });
+
+  test('without a time for the quick discard, a trade holds nobody up', () => {
+    const h = table({ hands: ['2s 3s 4s 5s', '9d 9c 6c Qh'], top: 'Qs', next: '9h' }, { powers: 1, snap: 0 });
+    h.say(0, { type: 'draw' });
+    h.say(0, { type: 'discard' });
+    h.say(0, { type: 'trade', slot: 0, target: 1, other: 1 });
+    expect(h.say(1, { type: 'draw' })).toBe('done');
+  });
+
   test('a tap that was on its way during the trade costs nothing', () => {
     const h = discarded('9h');
     h.say(0, { type: 'trade', slot: 0, target: 2, other: 0 });
     expect(h.say(2, { type: 'snap', slots: [0] })).toBe('late');
     expect(h.say(2, { type: 'pair', slots: [0, 1] })).toBe('late');
-    h.pass(1);
+    h.pass(1.2);
     expect(h.say(2, { type: 'snap', slots: [0] })).toBe('done');
     expect(h.slots(2)).toHaveLength(5);
   });

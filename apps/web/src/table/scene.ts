@@ -250,6 +250,7 @@ export class Scene {
 
   /** `out` leaves whoever used the 9, `back` goes to them. Slow enough to follow, and slower when a card of yours is taken. */
   private trade(out: Body | null, back: Body | null, whose: 'mine' | 'taken' | 'theirs'): void {
+    // Within TRADE_MS of the rules.
     const taken = whose === 'taken', time = calm ? 600 : taken ? 1_150 : 900;
     for (const b of [out, back]) {
       if (!b) continue;
@@ -425,9 +426,11 @@ export class Scene {
   private paused(): boolean { const { turn } = this.p.view; return !!turn && (!!turn.power || turn.looking); }
   /** The quick discard still has the table. */
   private waiting(): boolean { const { turn } = this.p.view; return turn?.from != null && this.now() < turn.from; }
+  /** The cards of a 9 are still changing places, and the quick discard begins after that. */
+  private early(): boolean { const { snapFrom } = this.p.view; return snapFrom !== null && this.now() < snapFrom; }
   /** May draw, take or call. */
   private free(): boolean { const { turn } = this.p.view; return this.mine() && !turn!.drew && !this.paused() && !this.waiting(); }
-  private standing(): string { return `${this.waiting()} ${this.free()}`; }
+  private standing(): string { return `${this.early()} ${this.waiting()} ${this.free()}`; }
   private count(): number { return this.p.view.players[this.p.view.you]?.slots.filter((c) => c !== null).length ?? 0; }
   /** Still has cards to pick for the start. */
   private choosing(): boolean { const { phase, players, you } = this.p.view; return phase === 'choose' && !players[you]!.ready; }
@@ -444,7 +447,7 @@ export class Scene {
     if (v.phase !== 'turn') return false;
     // A second tap on the card that just went in must not choose it.
     if (using) return !this.announcing && (using === '7' || (using === '9' && !this.offer));
-    return !!this.pairing || !!v.drawn || this.taking || (v.snapOpen && this.count() > 2);
+    return !!this.pairing || !!v.drawn || this.taking || (v.snapOpen && !this.early() && this.count() > 2);
   }
   private canTapTheirs(): boolean { const using = this.using(); return this.focus && (using === '8' || (using === '9' && !!this.offer)); }
   private canTapTop(): boolean { return !this.pairing && (this.free() || !!this.p.view.drawn); }
@@ -598,7 +601,7 @@ export class Scene {
     const hidden = over || focus;
     this.pile.forEach((b, i) => {
       const top = i === this.pile.length - 1;
-      b.to = { ...l.discard, w: l.discard.w * (top && v.snapOpen ? 1.05 : 1), rot: b.tilt, up: true, z: 20 + i, ...(hidden && { y: -200 }) };
+      b.to = { ...l.discard, w: l.discard.w * (top && v.snapOpen && !this.early() ? 1.05 : 1), rot: b.tilt, up: true, z: 20 + i, ...(hidden && { y: -200 }) };
       this.mark(b, top ? 'Descarte' : '', top && !hidden && this.canTapTop(), top && this.taking);
     });
     if (this.drawn) {
@@ -701,8 +704,8 @@ export class Scene {
 
   /** What to do now, and the buttons for it. */
   private speak(focus: boolean): void {
-    const v = this.p.view, { turn } = v, using = this.using(), waiting = this.waiting(), free = this.free(), over = this.over(), result = v.result;
-    const snapping = v.phase === 'turn' && waiting && v.snapOpen && !this.pairing && !v.drawn;
+    const v = this.p.view, { turn } = v, using = this.using(), waiting = this.waiting(), free = this.free(), over = this.over(), result = v.result, early = v.phase === 'turn' && this.early();
+    const snapping = v.phase === 'turn' && waiting && !early && v.snapOpen && !this.pairing && !v.drawn;
     const drawnRank = v.settings.powers && v.drawn ? POWERS[v.drawn[0] as Power] : undefined;
     let status = '', hint = '';
     if (v.phase === 'choose') {
@@ -725,6 +728,7 @@ export class Scene {
     else if (v.drawn) { status = 'Trocar ou descartar?'; hint = drawnRank ? `Descarte para ${drawnRank.to}` : 'Toque numa carta sua para trocar'; }
     else if (this.taking) { status = 'Pegar o descarte'; hint = 'Toque na sua carta que vai sair'; }
     else if (free && this.asking) { status = 'Chamar Pedrito?'; hint = 'A rodada acaba na hora'; }
+    else if (early) status = 'Trocando as cartas';
     else if (snapping) { status = 'Descarte rápido!'; hint = 'Tem uma igual? Toque nela'; }
     else if (this.peeked) { status = 'Olhe bem!'; hint = 'Só você está vendo'; }
     else if (free) { status = 'Sua vez!'; hint = v.canDraw ? 'Compre, pegue o descarte ou chame Pedrito' : 'Pegue o descarte ou chame Pedrito'; }
@@ -735,10 +739,10 @@ export class Scene {
     if (line.textContent !== hint) line.textContent = hint;
     prompt.style.top = `${over ? l.foot - (l.big ? 40 : 26) : focus ? l.foot - (l.big ? 72 : 44) : l.prompt}px`;
     prompt.style.paddingRight = focus && this.offer ? `${l.big ? 110 : 70}px` : '';
-    this.root.classList.toggle('mine', v.phase === 'turn' && this.mine() && !snapping);
+    this.root.classList.toggle('mine', v.phase === 'turn' && this.mine() && !snapping && !early);
     this.root.classList.toggle('snapping', snapping);
     // The ring goes on around the card while the player does something else.
-    this.root.classList.toggle('open', v.phase === 'turn' && waiting && !focus);
+    this.root.classList.toggle('open', v.phase === 'turn' && waiting && !early && !focus);
     this.root.classList.toggle('dim', over || focus || v.phase === 'choose' || v.phase === 'memorize');
 
     const back = (label: string, go: () => void): Button => ({ label, do: () => { go(); S.tap(); this.arrange(); } });
@@ -841,6 +845,7 @@ export class Scene {
     const v = this.p.view, { turn, settings } = v, now = this.now();
     if (this.phase !== this.standing()) {
       if (this.free()) S.turn();
+      else if (this.phase.startsWith('true') && this.waiting()) S.open();
       this.arrange();
     }
     if (this.waiting()) this.at.ring.style.setProperty('--p', String(clamp((turn!.from! - now) / (settings.snap * 1000 || 1), 0, 1)));
