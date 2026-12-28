@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><style>
-html,body{margin:0;overflow:hidden}
+html,body{margin:0;overflow:hidden;background:none}
 #t{position:relative;width:1200px;height:630px;overflow:hidden;font-family:'Rubik Variable'}
 #t>*{position:absolute}
 .w{inset:0;perspective:1300px;transform-style:flat}
@@ -12,5 +12,9 @@ html,body{margin:0;overflow:hidden}
 .phone img{width:100%;height:100%;display:block}
 .tag{padding:.12em .55em .16em;border-radius:2em;background:#f0283c;color:#fff;font-style:italic;font-weight:900;letter-spacing:-.02em;white-space:nowrap;box-shadow:0 .1em 0 #8d0d1c,0 .25em .4em #0009;transform:translate(-50%,-50%) rotate(-5deg)}
 #t>.band{left:-60px;width:1320px;box-sizing:border-box;border:solid #ffd466;border-width:9px 0;background:repeating-linear-gradient(115deg,#ffffff0d 0 26px,#0000 26px 52px),linear-gradient(#e2243c,#b8122b 55%,#8d0a1f);box-shadow:0 -5px 0 #a8641a,0 7px 0 #a8641a,0 22px 34px #000a,inset 0 12px 20px #0004}
-canvas{inset:0;width:1200px;height:630px}
+#t>.says{transform:translate(-50%,0);color:#fff;font:italic 900 35px/1.08 'Rubik Variable';text-align:center;white-space:nowrap;text-shadow:0 3px 0 #003028,0 6px 10px #0008}
+/* The same measures as art/capas.mjs in ribeirolabs/games. */
+.screen{filter:drop-shadow(0 34px 28px #0008)}.screen .phone{position:absolute;box-shadow:0 16px 30px #0007}
+.piece{width:365px;height:447px;filter:drop-shadow(0 26px 20px #0008)}.piece>.card{position:absolute;left:-60px;top:-84px;width:120px;height:168px;transform-style:preserve-3d}
+canvas{inset:0;width:1200px}
 </style></head><body><div id="t"></div><script type="module" src="./art.ts"></script></body></html>
