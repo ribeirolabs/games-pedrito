@@ -12,6 +12,9 @@ export interface Place { x: number; y: number; w: number }
 type Spring = 'x' | 'y' | 'w' | 'rot' | 'flip' | 'bump';
 const SPRINGS: readonly Spring[] = ['x', 'y', 'w', 'rot', 'flip', 'bump'];
 
+/** The part of a trade in which the cards only rise. */
+const RISE = .3;
+
 /** One card on the table. Springs carry it to `to`, whatever it was doing. */
 export class Body {
   readonly el = document.createElement('button');
@@ -34,6 +37,8 @@ export class Body {
   hold = 0;
   sound: (() => void) | null = null;
   private wipe = 0;
+  /** A trade: it rises where it is, and only then goes over, in its own time. The springs wait. */
+  private flight: { x: number; y: number; w: number; from: number; time: number; bend: number; landed: () => void } | null = null;
   private z = -1;
   private lifted = -1;
 
@@ -56,6 +61,8 @@ export class Body {
     if (this.shown || this.card) this.wipe ||= now + 600;
     this.shown = this.held = this.wrong = false;
   }
+  fly(from: number, time: number, bend: number, landed: () => void): void { this.hold = 0; this.flight = { x: this.x, y: this.y, w: this.w, from, time, bend, landed }; }
+  get flying(): boolean { return !!this.flight; }
   kick(by: number): void { this.v.bump += by; }
   jump(): void { const t = this.to; if (t) Object.assign(this, { x: t.x, y: t.y, w: t.w, rot: t.rot, flip: t.up ? 180 : 0 }); }
 
@@ -63,10 +70,22 @@ export class Body {
     const t = this.to;
     if (!t) return;
     if (this.hold) { if (now < this.hold) return; this.hold = 0; this.sound?.(); this.sound = null; }
+    const f = this.flight;
+    if (f) {
+      const p = clamp((now - f.from) / f.time, 0, 1), up = Math.min(1, p / .16), q = clamp((p - RISE) / (1 - RISE), 0, 1), e = q * q * (3 - 2 * q), high = Math.sin(Math.PI * e) * f.bend;
+      // Each to its own left, so that the two pass each other apart.
+      this.x = f.x + (t.x - f.x) * e + (t.y - f.y) * high;
+      this.y = f.y + (t.y - f.y) * e - (t.x - f.x) * high;
+      this.w = (f.w + (t.w - f.w) * e) * (1 + .16 * up * (1 - e)) + 24 * Math.sin(Math.PI * e);
+      this.rot = q ? Math.sin(Math.PI * 2 * e) * 7 : Math.sin(p * 70) * 5 * (1 - p / RISE);
+      if (p === 1) { this.flight = null; this.rest(); f.landed(); }
+    }
     const { k, d, tilt } = FEEL, glide = t.slow && !calm, move = glide ? 95 : k, brake = glide ? 19.5 : d;
     const go = (s: Spring, to: number, kk: number, dd: number) => { this.v[s] += ((to - this[s]) * kk - this.v[s] * dd) * dt; this[s] += this.v[s] * dt; };
-    go('x', t.x, move, brake); go('y', t.y, move, brake); go('w', t.w, move, brake);
-    go('rot', t.rot + clamp(this.v.x * .014, -24, 24) * tilt, k * .8, d * .8);
+    if (!f) {
+      go('x', t.x, move, brake); go('y', t.y, move, brake); go('w', t.w, move, brake);
+      go('rot', t.rot + clamp(this.v.x * .014, -24, 24) * tilt, k * .8, d * .8);
+    }
     go('flip', t.up ? 180 : 0, 190, 21); go('bump', 0, 260, 15);
     if (this.wipe && now > this.wipe) { this.wipe = 0; this.card = null; wipeFace(this.face); }
   }
@@ -78,7 +97,7 @@ export class Body {
     const lift = Math.min(.24, speed / 7000) + Math.abs(Math.sin(this.flip * Math.PI / 180)) * .13 + this.bump;
     const transform = `translate3d(${this.x.toFixed(1)}px,${(this.y - lift * 34).toFixed(1)}px,0) perspective(900px) rotateX(${(clamp(-v.y * .008, -16, 16) * FEEL.tilt).toFixed(1)}deg) rotateZ(${this.rot.toFixed(1)}deg) rotateY(${this.flip.toFixed(1)}deg) scale(${(this.w / 120 * (1 + lift)).toFixed(3)})`;
     if (transform !== this.still) el.style.transform = this.still = transform;
-    const z = (this.to?.z ?? 1) + (speed > 60 || Math.abs(v.flip) > 60 ? 300 : 0);
+    const z = (this.to?.z ?? 1) + (this.flight || speed > 60 || Math.abs(v.flip) > 60 ? 300 : 0);
     if (z !== this.z) el.style.zIndex = String(this.z = z);
     const l = Math.round(lift * 100);
     if (l !== this.lifted) { this.lifted = l; this.shadow.style.transform = `translate(${l * .25}px,${5 + l * 1.5}px)`; this.shadow.style.opacity = String(.42 - l * .006); }

@@ -101,6 +101,7 @@ export const S = {
   peek: () => { [9, 11, 12, 14].forEach((n, k) => bell(note(n), .7, .06, k * .07)); hiss(5000, .4, .05, 9000, .8); },
   power: () => { room(.4, 1.2); [4, 7, 9, 12].forEach((n, k) => bell(note(n), .6, .12, .12 + k * .07)); hiss(2500, .35, .15, 8000, .8, .1); },
   swap: () => { hiss(700, .3, .4, 3600, .7); hiss(3600, .3, .35, 700, .7, .12); tone(300, .3, .12, 'triangle', 620); },
+  taken: () => { tone(330, .16, .2, 'triangle', 300); tone(247, .3, .2, 'triangle', 210, .15); },
   zoom: () => hiss(400, .4, .35, 2600, .6),
   slam: () => { room(.05, 3); tone(130, .8, 1, 'sine', 30); hiss(700, .35, .9, 110, .5); [146.8, 220, 293.7, 370, 440].forEach((f, i) => { tone(f, 1.3, .1, 'sawtooth', f, .015); tone(f * 1.007, 1.3, .07, 'sawtooth', f * 1.007, .02 + i * .004); }); },
   roll: (len: number) => { room(.08, len + 1); const n = Math.floor(len / .045); for (let i = 0; i < n; i++) hiss(500 + i * 14, .045, .08 + .22 * i / n, 320, .9, i * .045); },

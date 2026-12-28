@@ -32,7 +32,7 @@ const EYE = '<svg viewBox="0 0 48 48" role="img" aria-label="vendo uma carta"><p
 
 const HTML = `
   <div class="world">
-    <div class="felt"><b>Pedrito<small></small></b><i></i></div>
+    <div class="felt"><div class="beat"><span></span></div><b>Pedrito<small></small></b><i></i></div>
     <button type="button" class="stack"><i></i><i></i><i></i><i></i><span class="back"></span><b></b></button>
     <div class="dark"></div><div class="ring"></div>
     <div class="holes"></div><div class="cards"></div><div class="plates"></div>
@@ -69,6 +69,12 @@ export class Scene {
   private phase = '';
   private second = -1;
   private spots: Map<number, Place> | null = null;
+
+  /** Whose plate is lit. The turn moves on only when the quick discard and a trade are over, and its light slides there. */
+  private lit: number | null = null;
+  /** Where the light is going. */
+  private sliding: number | null = null;
+  private readonly where = new Map<number, { x: number; y: number }>();
 
   /** What the player is in the middle of. */
   private taking = false;
@@ -229,8 +235,7 @@ export class Scene {
         for (const b of [a, theirs[m.other]]) if (b) this.unwatch(b);
         hand[m.slot] = theirs[m.other] ?? null;
         theirs[m.other] = a;
-        S.swap();
-        this.later(500, () => { S.land(); if (m.player === v.you || m.target === v.you) this.shake(3); });
+        this.trade(a, hand[m.slot]!, m.player === v.you ? 'mine' : m.target === v.you ? 'taken' : 'theirs');
         return;
       }
       case 'revealed': {
@@ -241,6 +246,25 @@ export class Scene {
       case 'reshuffled': this.later(200, () => S.deal(3)); return;
       default:
     }
+  }
+
+  /** `out` leaves whoever used the 9, `back` goes to them. Slow enough to follow, and slower when a card of yours is taken. */
+  private trade(out: Body | null, back: Body | null, whose: 'mine' | 'taken' | 'theirs'): void {
+    const taken = whose === 'taken', time = calm ? 600 : taken ? 1_150 : 900;
+    for (const b of [out, back]) {
+      if (!b) continue;
+      const look = taken && b === back ? 'taken' : 'traded';
+      b.el.classList.remove('taken', 'traded');
+      b.el.classList.add(look);
+      b.fly(this.last, time, calm ? 0 : .2, () => {
+        S.land();
+        b.kick(.16);
+        if (whose !== 'theirs') { this.fx.ring(b.x, b.y, '#ffffff', 26); this.shake(4); }
+        this.later(350, () => { b.el.classList.remove(look); this.arrange(); });
+      });
+    }
+    if (taken && back) { S.taken(); this.pop('Trocaram sua carta!', this.l.me.x, this.l.me.y + this.l.me.w * .75, 'red'); }
+    this.later(time * .3, S.swap);
   }
 
   /** Makes the table hold exactly what the view says: nothing more, nothing less, and no face it should not show. */
@@ -592,6 +616,8 @@ export class Scene {
     stack.setAttribute('aria-disabled', String(!open));
     stack.setAttribute('aria-label', `Monte: ${v.pile} cartas`);
     stack.lastElementChild!.textContent = String(v.pile);
+    // On the felt, which is 24 px bigger than the table on every side.
+    this.at.felt.querySelector<HTMLElement>('.beat')!.style.translate = `${l.discard.x + 24}px ${l.discard.y + 24}px`;
     ring.style.transform = `translate(${l.discard.x}px,${l.discard.y}px) scale(${l.discard.w / 120 * 1.08})`;
     this.at.holes.replaceChildren(...holes.map((h) => {
       const e = document.createElement('div');
@@ -604,6 +630,7 @@ export class Scene {
     this.root.classList.toggle('peeking', !!this.peeked);
     this.phase = this.standing();
     this.drawPlates(players, others, focus);
+    if (this.pass()) this.drawPlates(players, others, focus);
     this.speak(focus);
   }
 
@@ -618,6 +645,29 @@ export class Scene {
     el.setAttribute('aria-label', `${label}: ${to?.up && b.card ? cardName(b.card) : 'virada para baixo'}`);
     const face = to?.up ? 'up' : 'down';
     if (el.dataset.face !== face) el.dataset.face = face;
+  }
+
+  /** Lights the plate of whoever plays now. True: a plate has to be drawn again. */
+  private pass(): boolean {
+    const { turn } = this.p.view, { lit } = this;
+    if (!turn) { this.lit = this.sliding = null; return lit !== null; }
+    const to = turn.player;
+    if (lit !== null && (to === lit || to === this.sliding || this.waiting() || [...this.bodies].some((b) => b.flying))) return false;
+    const from = lit === null ? undefined : this.where.get(lit), at = this.where.get(to);
+    if (!from || !at || calm) { this.lit = to; this.sliding = null; return true; }
+    this.sliding = to;
+    const e = document.createElement('div'), time = 300 + Math.min(160, Math.hypot(at.x - from.x, at.y - from.y) / 4), put = (p: { x: number; y: number }) => ({ transform: `translate(${p.x}px,${p.y}px)` });
+    e.className = 'plate on slider';
+    e.style.setProperty('--h', `${this.l.plate}px`);
+    e.style.setProperty('--w', `${this.l.plateWidth}px`);
+    e.innerHTML = '<div></div>';
+    this.at.plates.append(e);
+    e.animate([put(from), put(at)], { duration: time, easing: 'cubic-bezier(.55,0,.2,1)', fill: 'forwards' });
+    this.later(time, () => {
+      if (this.sliding === to) { this.lit = to; this.sliding = null; this.arrange(); }
+      e.remove();
+    });
+    return true;
   }
 
   private drawPlates(players: readonly number[], others: readonly number[], focus: boolean): void {
@@ -635,11 +685,12 @@ export class Scene {
       const mine = p === v.you, them = v.players[p]!, spot = this.spots?.get(p) ?? (mine ? null : l.seats[others.indexOf(p)]), looking = this.isLooking(p);
       const x = spot ? clamp(spot.x, l.plateWidth / 2 + 3, l.width - l.plateWidth / 2 - 3) : l.me.x, y = spot ? spot.y : l.foot - l.plate / 2 + (focus ? 300 : 0);
       el.style.transform = `translate(${x}px,${y}px)`;
+      this.where.set(p, { x, y });
       el.style.setProperty('--h', `${l.plate}px`);
       el.style.setProperty('--w', `${l.plateWidth}px`);
       const counting = !!telling && !telling.paid, sum = over && !counting ? v.result?.players[p]?.sum : undefined, note = over ? [caller === p && 'Pedrito!', sum !== undefined && `soma ${sum}`].filter(Boolean).join(' ') : this.p.note?.(p) ?? (them.present ? '' : 'ausente');
       const wins = v.phase === 'finished' ? low.includes(p) : v.phase === 'reveal' && (!telling || telling.verdict) && v.result?.players[p]?.sum === best;
-      el.className = `plate${mine ? ' me' : ''}${v.turn?.player === p ? ' on' : ''}${!over && note ? ' off' : ''}${counting ? ' sum' : ''}${over && caller === p ? ' caller' : ''}${wins ? ' wins' : ''}${looking ? ' looking' : ''}`;
+      el.className = `plate${mine ? ' me' : ''}${this.lit === p && this.sliding === null ? ' on' : ''}${!over && note ? ' off' : ''}${counting ? ' sum' : ''}${over && caller === p ? ' caller' : ''}${wins ? ' wins' : ''}${looking ? ' looking' : ''}`;
       const [name, total] = el.firstElementChild!.children as unknown as [HTMLElement, HTMLElement];
       name.textContent = mine ? 'Você' : this.p.names[p] ?? '';
       if (looking) { if (!total.firstElementChild) total.innerHTML = EYE; }
