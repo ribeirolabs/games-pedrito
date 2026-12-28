@@ -30,6 +30,11 @@ button.quiet { background: none; box-shadow: none; color: var(--soft); font-weig
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: #ffffff38; }
 .problem { min-height: 23px; color: #ffd0d4; font-weight: 700; text-align: center; }
 .notice { font-size: 20px; font-weight: 700; line-height: 1.25; text-align: center; text-wrap: balance; }
+/* A newer version. Empty most of the time. */
+.news:empty { display: none; }
+.news { display: flex; justify-content: center; }
+.news button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 7px 0 15px; border-radius: 22px; background: #fff; box-shadow: 0 4px 12px #0007; color: #17352f; font-size: 15px; font-weight: 700; }
+.news b { padding: 6px 13px; border-radius: 15px; background: linear-gradient(#ffe48e, #eda422 75%); color: #2a1700; font-weight: 800; }
 .alert { padding: 7px 13px; background: #a30d20; border-radius: 9px; box-shadow: 0 3px 8px #0008; color: #fff; text-align: center; font-size: 15px; font-weight: 600; }
 
 /* Cards outside the table. Two sides, turned over by the browser. */
@@ -155,7 +160,7 @@ button.rules { display: grid; grid-template-columns: 1fr auto; align-items: cent
   .home .panel { width: 100%; max-width: 420px; margin: 0 auto; }
   .notice-page .big-card { scale: 1.2; margin-block: 24px; }
   .lobby { max-width: 940px; display: grid; grid-template: auto auto auto auto / 1fr 1fr; align-content: center; align-items: start; gap: 18px 40px; padding: max(40px, env(safe-area-inset-top)) 28px 0; }
-  .lobby .alert { grid-column: 1 / 3; }
+  .lobby .alert, .lobby .news { grid-column: 1 / 3; }
   .lobby .who { grid-area: 2 / 1; }
   .lobby .rules { grid-area: 2 / 2; }
   .lobby .more { grid-area: 3 / 1 / 4 / 3; justify-content: center; gap: 28px; }
@@ -193,3 +198,6 @@ button.rules { display: grid; grid-template-columns: 1fr auto; align-items: cent
 /* A phone on its side has no room for the table. */
 .turn-me { display: none; }
 @media (orientation: landscape) and (max-height: 480px) { .turn-me { display: grid; place-content: center; position: fixed; inset: 0; z-index: 5; background: var(--deep); font-size: 20px; text-align: center; } }
+/* Above everything on the first screen, which keeps room for it. */
+.home .news { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; }
+.home:has(.news button) { padding-top: calc(max(10px, env(safe-area-inset-top)) + 52px); }

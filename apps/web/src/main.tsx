@@ -5,6 +5,7 @@ import { newRoom, savedName } from '@ribeirolabs/multiplayer/client';
 import { QrCode, useRoom } from '@ribeirolabs/multiplayer/react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@pedrito/rules';
 import { stayAwake } from './awake.ts';
+import { NewVersion } from './newest.tsx';
 import { keepOffline } from './offline.ts';
 import { game, type RoomAction, type RoomView } from './room.ts';
 import { CardValues, CODE_LENGTH, CodeCards, CodeInput, Logo, Notice, Page, People, Sheet, Sure, type NoticeIcon } from './screens.tsx';
@@ -93,6 +94,7 @@ function Home({ onEnter, onSolo }: { onEnter: (code: string, name: string) => vo
   };
   return (
     <Page className="home">
+      <NewVersion before={() => { if (name.trim()) keepName(name); }} />
       <Logo />
       <form className="panel" onSubmit={submit}>
         {invited && <div className="invited"><p>Você foi convidado para a sala</p><CodeCards code={invited} /></div>}
@@ -181,6 +183,7 @@ function Lobby({ code, view, isHost, people, alert, send, leave }: { code: strin
   const form = <SettingsForm value={now} onChange={isHost ? change : undefined} />;
   return (
     <Page className="lobby">
+      <NewVersion />
       {alert}
       <section className="who">
         <div className="door"><h1>Sala</h1><CodeCards code={code} /><Invite code={code} /></div>
