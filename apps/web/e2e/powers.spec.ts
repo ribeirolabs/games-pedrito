@@ -95,5 +95,17 @@ test('a 7, an 8 and a 9 on a small phone with five players', async ({ page }) =>
   const who = await page.locator('nav [aria-pressed=true]').innerText();
   await theirs.nth(2).click();
   await expect(page.locator('nav [aria-pressed=true]')).not.toHaveText(who); // the page went on to the next player
+  // The quick discard begins only once the two cards have arrived, with all its time.
+  const quick = page.locator('.table.snapping'), left = () => page.locator('.ring').evaluate((e) => Number(getComputedStyle(e).getPropertyValue('--p')));
+  await page.clock.runFor(700);
+  await expect(quick).toHaveCount(0);
+  await expect(status).toHaveText('Trocando as cartas');
+  await page.screenshot({ path: 'test-results/especial-9-trocando.png' });
+  await page.clock.runFor(600);
+  await expect(quick).toHaveCount(1);
+  await expect(status).toHaveText('Descarte rápido!');
+  expect(await left()).toBeGreaterThan(.9);
+  await page.clock.runFor(400);
+  await page.screenshot({ path: 'test-results/especial-9-depois.png' });
   await expect(up).toHaveCount(0);
 });

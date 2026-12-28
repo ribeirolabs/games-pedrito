@@ -30,6 +30,8 @@ export interface GameView {
   discard: { id: number; card: Card } | null;
   /** You may still quick discard on that card. */
   snapOpen: boolean;
+  /** When the quick discard begins, server time in ms: a little later than now after a trade. null: there is none. */
+  snapFrom: number | null;
   /** In `turn` only. `from`: when the player may draw or take, server time in ms. */
   turn: { id: number; player: number; from: number | null; /** Has drawn and is deciding. */ drew: boolean; /** Has discarded this one and may use it. */ power: Power | null; /** Is seeing the card. Nobody else can do anything, as with `power`. */ looking: boolean } | null;
   /** What you drew. Never anyone else's. */
@@ -64,6 +66,7 @@ export function viewFor(g: Game, you: number): GameView {
     canDraw: canDraw(g),
     discard: top ? { id: g.discardId, card: top } : null,
     snapOpen: g.window !== null && !g.window.by.includes(you),
+    snapFrom: g.window?.from ?? null,
     turn: playing ? { id: g.turn, player: g.current, from: g.window?.until ?? null, drew: g.drawn !== null, power: g.power, looking: g.looking } : null,
     drawn: playing && g.current === you ? g.drawn : null,
     deadline: g.deadline,

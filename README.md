@@ -67,6 +67,7 @@ Padrões e limites em [`settings.ts`](packages/rules/src/settings.ts): baralhos,
 Podem mudar conforme os testes.
 
 - O próximo jogador espera o tempo do descarte rápido antes de comprar, pegar ou chamar Pedrito, mesmo que alguém já tenha acertado.
+- Depois de uma troca com o 9, o tempo do descarte rápido só começa quando as duas cartas chegam (1,2 s), para todos terem o tempo inteiro. Um toque antes disso não vale nem custa carta.
 - A carta de um descarte rápido não abre outro nem dá mais tempo aos demais.
 - São 2 baralhos sem curingas, a dama de espadas vale 0 (as outras, 10), valete e rei valem 10 e cada um vê só 2 das suas 4 cartas no início e escolhe quais. Elas abrem quando todos escolheram; quem não escolhe a tempo vê as de baixo, mais perto do jogador. Só o valor de valete, dama e rei e a falta de curinga não mudam no lobby.
 - Rei combina com rei e dama com dama, de qualquer naipe.

@@ -5,7 +5,9 @@ import { AWAY_SECONDS, CARDS_EACH, MAX_PLAYERS, MIN_CARDS, MIN_PLAYERS, REVEAL_S
 const SECOND = 1000;
 /** Something sent just before the clock ends still counts when it lands this much later. */
 export const GRACE_MS = SECOND;
-const GAME_VERSION = 10;
+/** How long everyone watches the two cards of a 9 change places. The quick discard begins after that, so that nobody loses time to it. */
+export const TRADE_MS = 1_200;
+const GAME_VERSION = 11;
 
 /**
  * choose: everyone picks which of their own cards to see. Nothing is shown yet.
@@ -81,9 +83,9 @@ export interface Game {
   discard: Card[];
   /** Another number for every card that lands on the discard pile. */
   discardId: number;
-  /** While a quick discard is possible on the top card. The next player may draw from `until`.
+  /** While a quick discard is possible on the top card, from `from` on. The next player may draw from `until`.
    * `since`: the `discardId` it began with. `by`: who already got one in. Everyone may, once each, because a slow line must not decide it. */
-  window: { until: number; since: number; by: number[] } | null;
+  window: { from: number; until: number; since: number; by: number[] } | null;
   /** Another number for every turn. */
   turn: number;
   current: number;
@@ -300,6 +302,8 @@ function usePower(g: Game, player: number, a: Action, env: Env): Outcome {
       g.traded.push({ ...at, until: env.now + GRACE_MS });
     }
     g.moves.push({ type: 'traded', player, slot: a.slot, target: a.target, other: a.other });
+    nextTurn(g, env, TRADE_MS);
+    return 'done';
   } else return 'bad-move';
   nextTurn(g, env);
   return 'done';
@@ -307,8 +311,8 @@ function usePower(g: Game, player: number, a: Action, env: Env): Outcome {
 
 /** One for each player. Another one's may land in between: the rank to match stays the same, so what was sent for the card below it still counts. */
 function snap(g: Game, player: number, { discard, slots }: Extract<Action, { type: 'snap' }>, env: Env): Outcome {
-  // Too late, for whatever reason: no penalty, and nobody learns which card it was.
-  if (!g.window || discard < g.window.since || discard > g.discardId || g.window.by.includes(player)) return 'ignored';
+  // Too early or too late, for whatever reason: no penalty, and nobody learns which card it was.
+  if (!g.window || env.now < g.window.from || discard < g.window.since || discard > g.discardId || g.window.by.includes(player)) return 'ignored';
   const top = g.discard.at(-1)!;
   return throwCards(g, player, slots, 'snapped', (card) => matches(card, top), env);
 }
@@ -318,7 +322,7 @@ function pair(g: Game, player: number, { round, slots }: Extract<Action, { type:
   if (g.phase !== 'turn' || round !== g.round || isPaused(g)) return 'ignored';
   const [first, second] = slots.map((slot) => g.players[player]!.slots[slot]), top = g.discard.at(-1)!;
   // Two that also match an open quick discard are one.
-  const isSnap = g.window !== null && !g.window.by.includes(player) && !!first && !!second && matches(first, top) && matches(second, top);
+  const isSnap = g.window !== null && env.now >= g.window.from && !g.window.by.includes(player) && !!first && !!second && matches(first, top) && matches(second, top);
   return throwCards(g, player, slots, isSnap ? 'snapped' : 'paired', (card) => !!first && matches(card, first), env);
 }
 
@@ -406,8 +410,10 @@ function land(g: Game, card: Card, env?: Env): void {
   if (env) openWindow(g, env);
 }
 
-function openWindow(g: Game, env: Env): void {
-  g.window = { until: env.now + g.settings.snap * SECOND, since: g.discardId, by: [] };
+/** `after`: ms until it begins. Without a time for the quick discard, nobody waits for that either. */
+function openWindow(g: Game, env: Env, after = 0): void {
+  const from = env.now + (g.settings.snap ? after : 0);
+  g.window = { from, until: from + g.settings.snap * SECOND, since: g.discardId, by: [] };
 }
 
 /** Someone is using a 7, 8 or 9. */
@@ -477,9 +483,9 @@ function startTurn(g: Game, player: number, { now }: Env): void {
   g.deadline = Math.max(now, g.window?.until ?? 0) + clock * SECOND;
 }
 
-function nextTurn(g: Game, env: Env): void {
+function nextTurn(g: Game, env: Env, after = 0): void {
   // The quick discard that had to wait.
-  if (isPaused(g)) openWindow(g, env);
+  if (isPaused(g)) openWindow(g, env, after);
   let next = g.current;
   do next = (next + 1) % g.players.length; while (g.players[next]!.out);
   startTurn(g, next, env);

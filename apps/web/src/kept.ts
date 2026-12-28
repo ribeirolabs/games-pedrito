@@ -40,7 +40,7 @@ export function dropMatch(): void {
 /** The match as if no time had passed since `at`. What the person has to decide gets its whole time again: they come back having to remember where they were. */
 export function pickUp({ game, at }: Kept, now: number): Game {
   const by = now - at, later = <T extends { until: number }>(e: T): T => ({ ...e, until: e.until + by });
-  const { settings, window } = game, open = window && later(window);
+  const { settings, window } = game, open = window && { ...later(window), from: window.from + by };
   const whole = game.phase === 'choose' ? settings.choose : game.phase === 'turn' && game.current === 0 && !game.looking ? (game.power ? settings.power : settings.turn) : 0;
   return {
     ...game, window: open, exposed: game.exposed.map(later), peeks: game.peeks.map(later), traded: game.traded.map(later),
