@@ -30,9 +30,9 @@ for (const s of shots) {
   for (let i = 0; i < heard.length && to + i < all.length; i++) all[to + i] += heard[i] * (it.effects ?? 1) * Math.min(1, i / 200, (heard.length - i) / 1500);
   if (s.from) air(all, s.from, 0.5);
 }
-const quiet = (it.quiet ?? []), silent = (t) => quiet.some(([a, b]) => t >= a - 0.01 && t < b - 0.01), said = (it.voice ?? []).map((v) => ({ ...v, sound: pcm(`${dir}/${v.file}`) }));
+const quiet = (it.quiet ?? []), silent = (t) => quiet.some(([a, b]) => t >= a - 0.01 && t < b - 0.01), said = (it.voice ?? []).map((v) => ({ ...v, sound: pcm(`${dir}/${v.file}`).slice(Math.round((v.from ?? 0) * RATE), v.to && Math.round(v.to * RATE)) }));
 const talking = new Float32Array(all.length);
-for (const v of said) for (let i = 0, at = Math.round(v.at * RATE); i < v.sound.length && at + i < all.length; i++) { talking[at + i] = 1; all[at + i] = all[at + i] * 0.45 + v.sound[i] * (it.voiceLevel ?? 1.5); }
+for (const v of said) for (let i = 0, at = Math.round(v.at * RATE); i < v.sound.length && at + i < all.length; i++) { talking[at + i] = 1; all[at + i] = all[at + i] * 0.45 + v.sound[i] * (it.voiceLevel ?? 1.5) * Math.min(1, i / 300, (v.sound.length - i) / 900); }
 let level = 1;
 for (let i = 0; i < all.length; i++) {
   const t = i / RATE, want = silent(t) ? 0 : t > total ? Math.max(0, 1 - (t - total - CARD + 1.2) / 1.2) : talking[i] ? 0.4 : 1;

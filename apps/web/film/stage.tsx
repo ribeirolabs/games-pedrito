@@ -76,7 +76,7 @@ function Stage() {
   useLayoutEffect(() => begin(prepare(setup), []), []);
   useEffect(() => {
     Object.assign(window, { stage: { game, problem, act: (player: number, what: Say) => {
-      if (what.type === 'next') rig(setup.next!);
+      if (what.type === 'next' && setup.next) rig(setup.next);
       const out = step(game!, { type: 'action', player, action: full(game!, what) }, { now: Date.now(), randomInt: () => 0 });
       if (out.error || !out.tell) throw new Error(`${player} may not ${JSON.stringify(what)}: ${out.error}`);
       run({ type: 'action', player, action: full(game!, what) });

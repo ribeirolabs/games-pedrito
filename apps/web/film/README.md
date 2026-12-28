@@ -11,6 +11,10 @@ DRAFT=1 node film/make.mjs /uma/pasta trailer    # rascunho, 30 quadros por segu
 node film/try.mjs /uma/pasta nine                # uma cena em miniaturas (nine.png)
 ```
 
+Os vídeos são `trailer`, `tutorial` (com voz) e `tutorialSemVoz` (só texto). Os dois últimos usam as mesmas cenas: com o primeiro pronto, faça o outro com `none`, na mesma pasta.
+
+A narração é do ElevenLabs, voz Ana Alice, modelo `eleven_v4`. Ela não fica no repositório: ponha na pasta como `ana.pcm` (`ffmpeg -i narracao.mp3 -ar 48000 -ac 1 -f s16le ana.pcm`). Uma narração nova pede tempos novos em `HEARD`, em `films.mjs`.
+
 | Onde | O quê |
 |---|---|
 | `films.mjs` | Cada vídeo: as cenas, os textos e a voz |
